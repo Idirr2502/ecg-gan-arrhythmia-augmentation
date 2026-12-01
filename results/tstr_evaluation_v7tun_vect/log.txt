@@ -1,0 +1,435 @@
+]
+Epoch 149 | C=-0.969 G=6.102 | DC=0.0396 Notch=0.157 Bound=0.116 Spec=0.719 RR=0.6346 AC=0.0130 | W-Est=1.153
+Epoch 150/150: 100%|-------------| 219/219 [00:19<00:00, 11.39it/s, C=-0.98, G=5.89, W=1.16, RR=0.635, AC=0.013, cw=1.00]
+Epoch 150 | C=-0.983 G=5.888 | DC=0.0399 Notch=0.157 Bound=0.117 Spec=0.719 RR=0.6350 AC=0.0126 | W-Est=1.160
+
+  Diagnostyka per-class (n=100), RR w sekundach:
+  Klasa           DC    IsoStd   PeakPos | Pre/Post/Loc RR [s]
+  N           0.0495    0.0214       101 | [0.77, 0.74, 0.75]
+  L           0.0267    0.0426        99 | [0.75, 0.75, 0.75]
+  R           0.0378    0.0495       101 | [0.74, 0.73, 0.74]
+  A           0.0343    0.0780       101 | [0.46, 0.63, 0.58]
+  V           0.0612    0.1294       101 | [0.50, 0.88, 0.65]
+  F           0.0486    0.0307       102 | [0.58, 0.48, 0.57]
+  /           0.0463    0.0369        99 | [0.83, 0.84, 0.83]
+  f           0.0272    0.0296       100 | [0.82, 0.82, 0.81]
+
+  Diagnostyka per-class (n=500), RR w sekundach:
+  Klasa           DC    IsoStd   PeakPos | Pre/Post/Loc RR [s]
+  N           0.0476    0.0225       101 | [0.75, 0.74, 0.74]
+  L           0.0264    0.0419        99 | [0.75, 0.75, 0.75]
+  R           0.0402    0.0429       101 | [0.73, 0.72, 0.72]
+  A           0.0372    0.0791       101 | [0.46, 0.60, 0.57]
+  V           0.0626    0.1457       101 | [0.50, 0.87, 0.65]
+  F           0.0481    0.0309       101 | [0.58, 0.47, 0.57]
+  /           0.0444    0.0363        99 | [0.83, 0.84, 0.83]
+  f           0.0252    0.0318       100 | [0.82, 0.81, 0.81]
+
+[*] Trening zakonczony. Wagi w checkpoints_cgan_v7tun_vect/
+
+
+[*] RR stats: mean=[0.70902544 0.7468629  0.73298484], std=[0.177348   0.19617145 0.14586228]
+========================================================================================
+  TSTR EVAL V3 (VECT) - dwustrumieniowy CNN + RR z-score
+========================================================================================
+[*] Wczytuje cgan_vect_datasets/train.tfrecord ...
+    Loaded 28094 samples (signal + RR znorm)
+[*] Wczytuje cgan_vect_datasets/test.tfrecord ...
+    Loaded 48877 samples (signal + RR znorm)
+
+[*] Ladowanie generatora...
+
+[*] Generowanie 5000 syntetykow per klasa (signal + RR)
+    N: 5000
+    L: 5000
+    R: 5000
+    A: 5000
+    V: 5000
+    F: 5000
+    /: 5000
+    f: 5000
+
+[*] HYBRID dataset (target 5000/klasa)
+    N: 5000 real + 0 synth = 5000
+    L: 3948 real + 1052 synth = 5000
+    R: 4074 real + 926 synth = 5000
+    A: 2391 real + 2609 synth = 5000
+    V: 3658 real + 1342 synth = 5000
+    F: 2025 real + 2975 synth = 5000
+    /: 5000 real + 0 synth = 5000
+    f: 1998 real + 3002 synth = 5000
+    HYBRID total: 40000
+
+[*] HYBRID dataset (target 5000/klasa)
+    N: 5000 real + 0 synth = 5000
+    S: 2391 real + 2609 synth = 5000
+    V: 3658 real + 1342 synth = 5000
+    F: 2025 real + 2975 synth = 5000
+    Q: 5000 real + 0 synth = 5000
+    HYBRID total: 25000
+
+### 1/6 TSTR 8-class ###
+
+======================================================================
+  TSTR 8-class - 8 klas
+======================================================================
+  Train: 40000 | rozklad: [5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000]
+  CNN params: 589,192
+  class_weight: NIE (zbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 15/50
+282/282 - 2s - loss: 0.0011 - accuracy: 0.9996 - val_loss: 0.0034 - val_accuracy: 0.9992 - 2s/epoch - 7ms/step
+Epoch 15: early stopping
+Restoring model weights from the end of the best epoch: 5.
+
+  WYNIKI:
+    Accuracy:          0.6524
+    Balanced Accuracy: 0.5620
+    Cohen's Kappa:     0.3348
+    F1 macro:          0.4445
+    F1 weighted:       0.6782
+
+  F1 per klasa:
+    N: 0.7679
+    L: 0.0059
+    R: 0.8500
+    A: 0.1146
+    V: 0.8051
+    F: 0.1113
+    /: 0.8376
+    f: 0.0637
+
+  Confusion matrix (rows=true):
+              N       L       R       A       V       F       /       f
+       N  25694     188      12    2591     326    4800     445    1687
+       L   3850      13       0      17      49     194       0       0
+       R    395       0    1230       5       4       0       0      16
+       A   1097       1       1     285     321      30       0       0
+       V     25      10       1     325    2772     229       0      19
+       F     27       1       0      11      14     335       0       0
+       /      1      31       0       0      16       0    1493       0
+       f     86      26       0       4       3      44      86      67
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.824     0.719     0.768     35743
+           L      0.048     0.003     0.006      4123
+           R      0.989     0.745     0.850      1650
+           A      0.088     0.164     0.115      1735
+           V      0.791     0.820     0.805      3381
+           F      0.059     0.863     0.111       388
+           /      0.738     0.969     0.838      1541
+           f      0.037     0.212     0.064       316
+
+    accuracy                          0.652     48877
+   macro avg      0.447     0.562     0.445     48877
+weighted avg      0.722     0.652     0.678     48877
+
+
+### 2/6 TRTR 8-class ###
+
+======================================================================
+  TRTR 8-class - 8 klas
+======================================================================
+  Train: 28094 | rozklad: [5000, 3948, 4074, 2391, 3658, 2025, 5000, 1998]
+  CNN params: 589,192
+  class_weight: TAK (niezbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 45/50
+198/198 - 1s - loss: 0.0124 - accuracy: 0.9962 - val_loss: 0.0310 - val_accuracy: 0.9911 - 1s/epoch - 7ms/step
+Epoch 45: early stopping
+Restoring model weights from the end of the best epoch: 35.
+
+  WYNIKI:
+    Accuracy:          0.7116
+    Balanced Accuracy: 0.4501
+    Cohen's Kappa:     0.3814
+    F1 macro:          0.3691
+    F1 weighted:       0.7033
+
+  F1 per klasa:
+    N: 0.8320
+    L: 0.0000
+    R: 0.0653
+    A: 0.1765
+    V: 0.8048
+    F: 0.0803
+    /: 0.9445
+    f: 0.0491
+
+  Confusion matrix (rows=true):
+              N       L       R       A       V       F       /       f
+       N  29436      15     168     905     219    3581      31    1388
+       L   2737       0       0       1     854     527       4       0
+       R   1575       0      64       0      11       0       0       0
+       A   1074       1      74     263     305      16       0       2
+       V     32      10       3      41    3257      33       1       4
+       F    115       0       1      33      45     194       0       0
+       /      0       5       0       0      14       0    1522       0
+       f     46       0       0       2       8      93     124      43
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.841     0.824     0.832     35743
+           L      0.000     0.000     0.000      4123
+           R      0.206     0.039     0.065      1650
+           A      0.211     0.152     0.177      1735
+           V      0.691     0.963     0.805      3381
+           F      0.044     0.500     0.080       388
+           /      0.905     0.988     0.944      1541
+           f      0.030     0.136     0.049       316
+
+    accuracy                          0.712     48877
+   macro avg      0.366     0.450     0.369     48877
+weighted avg      0.706     0.712     0.703     48877
+
+
+### 3/6 HYBRID 8-class ###
+
+======================================================================
+  HYBRID 8-class - 8 klas
+======================================================================
+  Train: 40000 | rozklad: [5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000]
+  CNN params: 589,192
+  class_weight: NIE (zbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 27/50
+282/282 - 2s - loss: 0.0128 - accuracy: 0.9956 - val_loss: 0.0204 - val_accuracy: 0.9945 - 2s/epoch - 7ms/step
+Epoch 27: early stopping
+Restoring model weights from the end of the best epoch: 17.
+
+  WYNIKI:
+    Accuracy:          0.7336
+    Balanced Accuracy: 0.5253
+    Cohen's Kappa:     0.4457
+    F1 macro:          0.4353
+    F1 weighted:       0.7333
+
+  F1 per klasa:
+    N: 0.8465
+    L: 0.0014
+    R: 0.5036
+    A: 0.1675
+    V: 0.8755
+    F: 0.0840
+    /: 0.9357
+    f: 0.0680
+
+  Confusion matrix (rows=true):
+              N       L       R       A       V       F       /       f
+       N  29523       9     971    1019     305    2977      11     928
+       L   2939       3       0       2     103    1016      60       0
+       R    613       0    1028       5       4       0       0       0
+       A    715       0     432     257     319      11       0       1
+       V     24       4       0      43    3276      29       0       5
+       F    111       2       2       5      72     196       0       0
+       /      0       0       0       0      14       0    1527       0
+       f     86       0       0       2      10      49     125      44
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.868     0.826     0.846     35743
+           L      0.167     0.001     0.001      4123
+           R      0.423     0.623     0.504      1650
+           A      0.193     0.148     0.168      1735
+           V      0.798     0.969     0.875      3381
+           F      0.046     0.505     0.084       388
+           /      0.886     0.991     0.936      1541
+           f      0.045     0.139     0.068       316
+
+    accuracy                          0.734     48877
+   macro avg      0.428     0.525     0.435     48877
+weighted avg      0.754     0.734     0.733     48877
+
+
+### 4/6 TSTR AAMI ###
+
+======================================================================
+  TSTR AAMI - 5 klas
+======================================================================
+  Train: 40000 | rozklad: [15000, 5000, 5000, 5000, 10000]
+  CNN params: 588,997
+  class_weight: TAK (niezbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 50/50
+282/282 - 2s - loss: 4.7067e-04 - accuracy: 0.9999 - val_loss: 0.0014 - val_accuracy: 0.9998 - 2s/epoch - 7ms/step
+Restoring model weights from the end of the best epoch: 44.
+
+  WYNIKI:
+    Accuracy:          0.8217
+    Balanced Accuracy: 0.5809
+    Cohen's Kappa:     0.4841
+    F1 macro:          0.4987
+    F1 weighted:       0.8461
+
+  F1 per klasa:
+    N: 0.8979
+    S: 0.1387
+    V: 0.7875
+    F: 0.0494
+    Q: 0.6203
+
+  Confusion matrix (rows=true):
+              N       S       V       F       Q
+       N  35281    1251     909    2588    1487
+       S   1168     234     316      13       4
+       V     68     150    3053      88      22
+       F    249       3      58      78       0
+       Q    301       2      37       2    1515
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.952     0.850     0.898     41516
+           S      0.143     0.135     0.139      1735
+           V      0.698     0.903     0.787      3381
+           F      0.028     0.201     0.049       388
+           Q      0.500     0.816     0.620      1857
+
+    accuracy                          0.822     48877
+   macro avg      0.464     0.581     0.499     48877
+weighted avg      0.881     0.822     0.846     48877
+
+
+### 5/6 TRTR AAMI ###
+
+======================================================================
+  TRTR AAMI - 5 klas
+======================================================================
+  Train: 28094 | rozklad: [13022, 2391, 3658, 2025, 6998]
+  CNN params: 588,997
+  class_weight: TAK (niezbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 41/50
+198/198 - 1s - loss: 0.0113 - accuracy: 0.9957 - val_loss: 0.0377 - val_accuracy: 0.9900 - 1s/epoch - 7ms/step
+Epoch 41: early stopping
+Restoring model weights from the end of the best epoch: 31.
+
+  WYNIKI:
+    Accuracy:          0.7852
+    Balanced Accuracy: 0.6499
+    Cohen's Kappa:     0.4481
+    F1 macro:          0.5259
+    F1 weighted:       0.8303
+
+  F1 per klasa:
+    N: 0.8699
+    S: 0.1468
+    V: 0.8555
+    F: 0.0574
+    Q: 0.6999
+
+  Confusion matrix (rows=true):
+              N       S       V       F       Q
+       N  33097     917     541    5682    1279
+       S   1193     220     301      17       4
+       V     36     114    3188      40       3
+       F    165       2      38     183       0
+       Q     85       9       4      67    1692
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.957     0.797     0.870     41516
+           S      0.174     0.127     0.147      1735
+           V      0.783     0.943     0.855      3381
+           F      0.031     0.472     0.057       388
+           Q      0.568     0.911     0.700      1857
+
+    accuracy                          0.785     48877
+   macro avg      0.503     0.650     0.526     48877
+weighted avg      0.895     0.785     0.830     48877
+
+
+### 6/6 HYBRID AAMI ###
+
+======================================================================
+  HYBRID AAMI - 5 klas
+======================================================================
+  Train: 25000 | rozklad: [5000, 5000, 5000, 5000, 5000]
+  CNN params: 588,997
+  class_weight: NIE (zbalansowany)
+  Mixup: TAK (intra-class, alpha=0.2)
+
+Epoch 50/50
+176/176 - 1s - loss: 0.0070 - accuracy: 0.9980 - val_loss: 0.0134 - val_accuracy: 0.9936 - 1s/epoch - 7ms/step
+Restoring model weights from the end of the best epoch: 42.
+
+  WYNIKI:
+    Accuracy:          0.7985
+    Balanced Accuracy: 0.6220
+    Cohen's Kappa:     0.4639
+    F1 macro:          0.5135
+    F1 weighted:       0.8360
+
+  F1 per klasa:
+    N: 0.8802
+    S: 0.1740
+    V: 0.8388
+    F: 0.0494
+    Q: 0.6253
+
+  Confusion matrix (rows=true):
+              N       S       V       F       Q
+       N  33817     701     608    4758    1632
+       S   1186     234     308       6       1
+       V     33      17    3254      76       1
+       F    225       1      29     133       0
+       Q     62       2     179      26    1588
+
+  Classification report:
+              precision    recall  f1-score   support
+
+           N      0.957     0.815     0.880     41516
+           S      0.245     0.135     0.174      1735
+           V      0.743     0.962     0.839      3381
+           F      0.027     0.343     0.049       388
+           Q      0.493     0.855     0.625      1857
+
+    accuracy                          0.798     48877
+   macro avg      0.493     0.622     0.514     48877
+weighted avg      0.892     0.798     0.836     48877
+
+
+[*] Confusion: tstr_evaluation_v7tun_vect/confusion_8class.png
+
+[*] Confusion: tstr_evaluation_v7tun_vect/confusion_5class.png
+[*] F1 per class: tstr_evaluation_v7tun_vect/f1_per_class.png
+
+========================================================================================
+                    PODSUMOWANIE TSTR EVAL V3 (VECT)
+========================================================================================
+
+  CNN dwustrumieniowy (sygnal 128 + RR 32), Mixup alpha=0.2
+
+Scenariusz                      Klasy       Acc    BalAcc     Kappa       F1m       F1w
+---------------------------------------------------------------------------------------
+  TSTR 8-class                    8    0.6524    0.5620    0.3348    0.4445    0.6782
+  TRTR 8-class                    8    0.7116    0.4501    0.3814    0.3691    0.7033
+  HYBRID 8-class                  8    0.7336    0.5253    0.4457    0.4353    0.7333
+  TSTR AAMI                       5    0.8217    0.5809    0.4841    0.4987    0.8461
+  TRTR AAMI                       5    0.7852    0.6499    0.4481    0.5259    0.8303
+  HYBRID AAMI                     5    0.7985    0.6220    0.4639    0.5135    0.8360
+
+========================================================================================
+  STOSUNKI
+========================================================================================
+
+  8-class:
+    TSTR/TRTR  F1m: 1.204  BalAcc: 1.249
+    HYBRID/TRTR F1m: 1.179  BalAcc: 1.167
+      [SUKCES] Augmentacja poprawia klasyfikator
+
+  AAMI 5-class:
+    TSTR/TRTR  F1m: 0.948  BalAcc: 0.894
+    HYBRID/TRTR F1m: 0.976  BalAcc: 0.957
+
+[*] Wyniki w: tstr_evaluation_v7tun_vect

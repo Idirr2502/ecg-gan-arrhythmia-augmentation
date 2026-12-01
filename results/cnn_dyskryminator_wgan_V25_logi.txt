@@ -1,0 +1,255 @@
+[*] Wczytuje 7000 realnych pobudzen z ekg_centered_256_N_only.tfrecord ...
+    Shape: (7000, 256, 2), range [-1.000, 1.000]
+
+============================================================
+  V2  (checkpoints_wgangp_v2/gen_final.weights.h5)
+============================================================
+Epoch 1/50
+157/157 - 16s - loss: 0.5394 - accuracy: 0.7224 - val_loss: 1.5307 - val_accuracy: 0.5000 - 16s/epoch - 101ms/step
+Epoch 2/50
+157/157 - 1s - loss: 0.2501 - accuracy: 0.9153 - val_loss: 4.0375 - val_accuracy: 0.5015 - 1s/epoch - 7ms/step
+Epoch 3/50
+157/157 - 1s - loss: 0.1199 - accuracy: 0.9643 - val_loss: 4.0018 - val_accuracy: 0.5140 - 1s/epoch - 7ms/step
+Epoch 4/50
+157/157 - 1s - loss: 0.0710 - accuracy: 0.9803 - val_loss: 1.9122 - val_accuracy: 0.5780 - 1s/epoch - 7ms/step
+Epoch 5/50
+157/157 - 1s - loss: 0.0555 - accuracy: 0.9841 - val_loss: 0.2858 - val_accuracy: 0.8865 - 1s/epoch - 7ms/step
+Epoch 6/50
+157/157 - 1s - loss: 0.0376 - accuracy: 0.9904 - val_loss: 0.0306 - val_accuracy: 0.9900 - 1s/epoch - 7ms/step
+Epoch 7/50
+157/157 - 1s - loss: 0.0261 - accuracy: 0.9925 - val_loss: 0.0137 - val_accuracy: 0.9985 - 1s/epoch - 7ms/step
+Epoch 8/50
+157/157 - 1s - loss: 0.0191 - accuracy: 0.9944 - val_loss: 0.0263 - val_accuracy: 0.9890 - 1s/epoch - 7ms/step
+Epoch 9/50
+157/157 - 1s - loss: 0.0200 - accuracy: 0.9944 - val_loss: 0.1220 - val_accuracy: 0.9480 - 1s/epoch - 7ms/step
+Epoch 10/50
+157/157 - 1s - loss: 0.0179 - accuracy: 0.9946 - val_loss: 0.0247 - val_accuracy: 0.9925 - 1s/epoch - 6ms/step
+Epoch 11/50
+157/157 - 1s - loss: 0.0191 - accuracy: 0.9932 - val_loss: 0.1187 - val_accuracy: 0.9600 - 1s/epoch - 7ms/step
+Epoch 12/50
+157/157 - 1s - loss: 0.0360 - accuracy: 0.9886 - val_loss: 0.0434 - val_accuracy: 0.9825 - 1s/epoch - 7ms/step
+Epoch 13/50
+157/157 - 1s - loss: 0.0086 - accuracy: 0.9975 - val_loss: 0.1095 - val_accuracy: 0.9530 - 1s/epoch - 7ms/step
+Epoch 14/50
+157/157 - 1s - loss: 0.0072 - accuracy: 0.9988 - val_loss: 0.0114 - val_accuracy: 0.9970 - 1s/epoch - 7ms/step
+Epoch 15/50
+157/157 - 1s - loss: 0.0089 - accuracy: 0.9972 - val_loss: 0.0276 - val_accuracy: 0.9910 - 1s/epoch - 7ms/step
+Epoch 16/50
+157/157 - 1s - loss: 0.0101 - accuracy: 0.9971 - val_loss: 0.0389 - val_accuracy: 0.9865 - 1s/epoch - 7ms/step
+Epoch 17/50
+157/157 - 1s - loss: 0.0078 - accuracy: 0.9979 - val_loss: 0.0114 - val_accuracy: 0.9970 - 1s/epoch - 7ms/step
+Epoch 18/50
+157/157 - 1s - loss: 0.0107 - accuracy: 0.9967 - val_loss: 0.0287 - val_accuracy: 0.9900 - 1s/epoch - 7ms/step
+Epoch 19/50
+157/157 - 1s - loss: 0.0167 - accuracy: 0.9959 - val_loss: 0.0084 - val_accuracy: 0.9980 - 1s/epoch - 6ms/step
+Epoch 20/50
+157/157 - 1s - loss: 0.0069 - accuracy: 0.9981 - val_loss: 0.0210 - val_accuracy: 0.9925 - 996ms/epoch - 6ms/step
+Epoch 21/50
+157/157 - 1s - loss: 0.0042 - accuracy: 0.9988 - val_loss: 0.0060 - val_accuracy: 0.9975 - 1s/epoch - 7ms/step
+Epoch 22/50
+157/157 - 1s - loss: 0.0023 - accuracy: 0.9997 - val_loss: 0.0015 - val_accuracy: 0.9995 - 1s/epoch - 6ms/step
+Epoch 23/50
+157/157 - 1s - loss: 0.0049 - accuracy: 0.9993 - val_loss: 0.0053 - val_accuracy: 0.9970 - 1s/epoch - 7ms/step
+Epoch 24/50
+157/157 - 1s - loss: 0.0058 - accuracy: 0.9982 - val_loss: 0.0013 - val_accuracy: 1.0000 - 1s/epoch - 7ms/step
+Epoch 25/50
+157/157 - 1s - loss: 0.0021 - accuracy: 0.9996 - val_loss: 0.0224 - val_accuracy: 0.9905 - 1s/epoch - 7ms/step
+Epoch 26/50
+157/157 - 1s - loss: 0.0018 - accuracy: 0.9998 - val_loss: 0.0073 - val_accuracy: 0.9980 - 1s/epoch - 7ms/step
+Epoch 27/50
+157/157 - 1s - loss: 0.0075 - accuracy: 0.9980 - val_loss: 0.0949 - val_accuracy: 0.9645 - 1s/epoch - 7ms/step
+Epoch 28/50
+157/157 - 1s - loss: 0.0157 - accuracy: 0.9955 - val_loss: 0.0203 - val_accuracy: 0.9920 - 1s/epoch - 7ms/step
+Epoch 29/50
+157/157 - 1s - loss: 0.0095 - accuracy: 0.9969 - val_loss: 0.0074 - val_accuracy: 0.9980 - 1s/epoch - 7ms/step
+Epoch 30/50
+157/157 - 1s - loss: 0.0039 - accuracy: 0.9986 - val_loss: 0.0059 - val_accuracy: 0.9975 - 1s/epoch - 7ms/step
+Epoch 31/50
+157/157 - 1s - loss: 0.0019 - accuracy: 0.9993 - val_loss: 0.0018 - val_accuracy: 0.9995 - 1s/epoch - 7ms/step
+Epoch 32/50
+157/157 - 1s - loss: 0.0021 - accuracy: 0.9996 - val_loss: 0.0258 - val_accuracy: 0.9900 - 1s/epoch - 7ms/step
+
+  V2 -> CNN acc: 99.80%  AUC: 1.0000
+  Confusion [true fake/real x pred fake/real]: [[1000, 0], [4, 996]]
+
+============================================================
+  V3  (checkpoints_wgangp_v3/gen_final.weights.h5)
+============================================================
+Epoch 1/50
+157/157 - 4s - loss: 0.6594 - accuracy: 0.5913 - val_loss: 0.7182 - val_accuracy: 0.5015 - 4s/epoch - 28ms/step
+Epoch 2/50
+157/157 - 1s - loss: 0.5380 - accuracy: 0.7272 - val_loss: 1.4575 - val_accuracy: 0.5010 - 1s/epoch - 7ms/step
+Epoch 3/50
+157/157 - 1s - loss: 0.4193 - accuracy: 0.8106 - val_loss: 2.7807 - val_accuracy: 0.5040 - 1s/epoch - 7ms/step
+Epoch 4/50
+157/157 - 1s - loss: 0.3292 - accuracy: 0.8579 - val_loss: 1.3355 - val_accuracy: 0.5495 - 1s/epoch - 7ms/step
+Epoch 5/50
+157/157 - 1s - loss: 0.2355 - accuracy: 0.9137 - val_loss: 0.3171 - val_accuracy: 0.8655 - 1s/epoch - 7ms/step
+Epoch 6/50
+157/157 - 1s - loss: 0.1767 - accuracy: 0.9372 - val_loss: 0.3188 - val_accuracy: 0.8495 - 1s/epoch - 7ms/step
+Epoch 7/50
+157/157 - 1s - loss: 0.1373 - accuracy: 0.9514 - val_loss: 0.5972 - val_accuracy: 0.7560 - 1s/epoch - 7ms/step
+Epoch 8/50
+157/157 - 1s - loss: 0.1049 - accuracy: 0.9651 - val_loss: 0.1134 - val_accuracy: 0.9570 - 1s/epoch - 7ms/step
+Epoch 9/50
+157/157 - 1s - loss: 0.0765 - accuracy: 0.9742 - val_loss: 0.0731 - val_accuracy: 0.9770 - 1s/epoch - 7ms/step
+Epoch 10/50
+157/157 - 1s - loss: 0.0681 - accuracy: 0.9779 - val_loss: 0.3685 - val_accuracy: 0.8550 - 1s/epoch - 7ms/step
+Epoch 11/50
+157/157 - 1s - loss: 0.0641 - accuracy: 0.9776 - val_loss: 1.3960 - val_accuracy: 0.6590 - 1s/epoch - 7ms/step
+Epoch 12/50
+157/157 - 1s - loss: 0.0534 - accuracy: 0.9810 - val_loss: 0.0583 - val_accuracy: 0.9790 - 1s/epoch - 7ms/step
+Epoch 13/50
+157/157 - 1s - loss: 0.0465 - accuracy: 0.9849 - val_loss: 0.0985 - val_accuracy: 0.9690 - 1s/epoch - 7ms/step
+Epoch 14/50
+157/157 - 1s - loss: 0.0496 - accuracy: 0.9823 - val_loss: 0.0638 - val_accuracy: 0.9795 - 1s/epoch - 7ms/step
+Epoch 15/50
+157/157 - 1s - loss: 0.0361 - accuracy: 0.9886 - val_loss: 0.1164 - val_accuracy: 0.9595 - 1s/epoch - 7ms/step
+Epoch 16/50
+157/157 - 1s - loss: 0.0327 - accuracy: 0.9890 - val_loss: 0.0542 - val_accuracy: 0.9830 - 1s/epoch - 7ms/step
+Epoch 17/50
+157/157 - 1s - loss: 0.0342 - accuracy: 0.9891 - val_loss: 0.0418 - val_accuracy: 0.9870 - 1s/epoch - 7ms/step
+Epoch 18/50
+157/157 - 1s - loss: 0.0252 - accuracy: 0.9915 - val_loss: 0.0981 - val_accuracy: 0.9690 - 1s/epoch - 7ms/step
+Epoch 19/50
+157/157 - 1s - loss: 0.0162 - accuracy: 0.9953 - val_loss: 0.1119 - val_accuracy: 0.9615 - 1s/epoch - 7ms/step
+Epoch 20/50
+157/157 - 1s - loss: 0.0206 - accuracy: 0.9937 - val_loss: 0.2062 - val_accuracy: 0.9140 - 1s/epoch - 7ms/step
+Epoch 21/50
+157/157 - 1s - loss: 0.0218 - accuracy: 0.9924 - val_loss: 0.0507 - val_accuracy: 0.9845 - 1s/epoch - 7ms/step
+Epoch 22/50
+157/157 - 1s - loss: 0.0188 - accuracy: 0.9938 - val_loss: 0.0483 - val_accuracy: 0.9865 - 1s/epoch - 7ms/step
+Epoch 23/50
+157/157 - 1s - loss: 0.0253 - accuracy: 0.9919 - val_loss: 0.0939 - val_accuracy: 0.9655 - 1s/epoch - 7ms/step
+Epoch 24/50
+157/157 - 1s - loss: 0.0177 - accuracy: 0.9939 - val_loss: 0.0130 - val_accuracy: 0.9975 - 1s/epoch - 7ms/step
+Epoch 25/50
+157/157 - 1s - loss: 0.0148 - accuracy: 0.9954 - val_loss: 0.1164 - val_accuracy: 0.9580 - 1s/epoch - 7ms/step
+Epoch 26/50
+157/157 - 1s - loss: 0.0147 - accuracy: 0.9947 - val_loss: 0.0824 - val_accuracy: 0.9735 - 1s/epoch - 6ms/step
+Epoch 27/50
+157/157 - 1s - loss: 0.0116 - accuracy: 0.9963 - val_loss: 0.2057 - val_accuracy: 0.9350 - 1s/epoch - 7ms/step
+Epoch 28/50
+157/157 - 1s - loss: 0.0102 - accuracy: 0.9973 - val_loss: 0.1693 - val_accuracy: 0.9350 - 1s/epoch - 7ms/step
+Epoch 29/50
+157/157 - 1s - loss: 0.0094 - accuracy: 0.9972 - val_loss: 0.0358 - val_accuracy: 0.9885 - 1s/epoch - 7ms/step
+Epoch 30/50
+157/157 - 1s - loss: 0.0130 - accuracy: 0.9946 - val_loss: 0.2705 - val_accuracy: 0.8970 - 1s/epoch - 7ms/step
+Epoch 31/50
+157/157 - 1s - loss: 0.0172 - accuracy: 0.9932 - val_loss: 0.0209 - val_accuracy: 0.9930 - 1s/epoch - 6ms/step
+Epoch 32/50
+157/157 - 1s - loss: 0.0099 - accuracy: 0.9968 - val_loss: 0.6468 - val_accuracy: 0.8255 - 1s/epoch - 7ms/step
+
+  V3 -> CNN acc: 99.60%  AUC: 0.9998
+  Confusion [true fake/real x pred fake/real]: [[996, 4], [4, 996]]
+
+============================================================
+  V4  (checkpoints_wgangp_v4/gen_final.weights.h5)
+============================================================
+Epoch 1/50
+157/157 - 4s - loss: 0.6614 - accuracy: 0.5928 - val_loss: 0.7952 - val_accuracy: 0.5000 - 4s/epoch - 29ms/step
+Epoch 2/50
+157/157 - 1s - loss: 0.5370 - accuracy: 0.7294 - val_loss: 1.2918 - val_accuracy: 0.5010 - 1s/epoch - 6ms/step
+Epoch 3/50
+157/157 - 1s - loss: 0.3872 - accuracy: 0.8304 - val_loss: 3.0822 - val_accuracy: 0.5025 - 1s/epoch - 7ms/step
+Epoch 4/50
+157/157 - 1s - loss: 0.2776 - accuracy: 0.8867 - val_loss: 1.2700 - val_accuracy: 0.5755 - 1s/epoch - 7ms/step
+Epoch 5/50
+157/157 - 1s - loss: 0.1981 - accuracy: 0.9248 - val_loss: 1.2701 - val_accuracy: 0.6345 - 1s/epoch - 7ms/step
+Epoch 6/50
+157/157 - 1s - loss: 0.1395 - accuracy: 0.9521 - val_loss: 0.8716 - val_accuracy: 0.6975 - 1s/epoch - 7ms/step
+Epoch 7/50
+157/157 - 1s - loss: 0.1133 - accuracy: 0.9588 - val_loss: 1.8112 - val_accuracy: 0.5835 - 966ms/epoch - 6ms/step
+Epoch 8/50
+157/157 - 1s - loss: 0.0774 - accuracy: 0.9739 - val_loss: 0.0986 - val_accuracy: 0.9585 - 974ms/epoch - 6ms/step
+Epoch 9/50
+157/157 - 1s - loss: 0.0663 - accuracy: 0.9766 - val_loss: 0.0592 - val_accuracy: 0.9805 - 1s/epoch - 7ms/step
+Epoch 10/50
+157/157 - 1s - loss: 0.0540 - accuracy: 0.9815 - val_loss: 0.0546 - val_accuracy: 0.9805 - 1s/epoch - 7ms/step
+Epoch 11/50
+157/157 - 1s - loss: 0.0495 - accuracy: 0.9834 - val_loss: 0.4639 - val_accuracy: 0.8195 - 1s/epoch - 7ms/step
+Epoch 12/50
+157/157 - 1s - loss: 0.0431 - accuracy: 0.9850 - val_loss: 0.0517 - val_accuracy: 0.9830 - 1s/epoch - 6ms/step
+Epoch 13/50
+157/157 - 1s - loss: 0.0356 - accuracy: 0.9881 - val_loss: 1.0671 - val_accuracy: 0.7385 - 1s/epoch - 6ms/step
+Epoch 14/50
+157/157 - 1s - loss: 0.0314 - accuracy: 0.9902 - val_loss: 4.6395 - val_accuracy: 0.5085 - 963ms/epoch - 6ms/step
+Epoch 15/50
+157/157 - 1s - loss: 0.0345 - accuracy: 0.9877 - val_loss: 1.4445 - val_accuracy: 0.6770 - 1s/epoch - 7ms/step
+Epoch 16/50
+157/157 - 1s - loss: 0.0301 - accuracy: 0.9903 - val_loss: 0.0309 - val_accuracy: 0.9890 - 1s/epoch - 7ms/step
+Epoch 17/50
+157/157 - 1s - loss: 0.0198 - accuracy: 0.9929 - val_loss: 0.0335 - val_accuracy: 0.9875 - 1s/epoch - 7ms/step
+Epoch 18/50
+157/157 - 1s - loss: 0.0207 - accuracy: 0.9934 - val_loss: 0.0969 - val_accuracy: 0.9595 - 1s/epoch - 6ms/step
+Epoch 19/50
+157/157 - 1s - loss: 0.0294 - accuracy: 0.9895 - val_loss: 0.1007 - val_accuracy: 0.9605 - 1s/epoch - 6ms/step
+Epoch 20/50
+157/157 - 1s - loss: 0.0149 - accuracy: 0.9947 - val_loss: 0.1848 - val_accuracy: 0.9310 - 1s/epoch - 6ms/step
+Epoch 21/50
+157/157 - 1s - loss: 0.0212 - accuracy: 0.9923 - val_loss: 1.9772 - val_accuracy: 0.6120 - 1s/epoch - 7ms/step
+Epoch 22/50
+157/157 - 1s - loss: 0.0133 - accuracy: 0.9962 - val_loss: 0.8779 - val_accuracy: 0.7340 - 1s/epoch - 7ms/step
+Epoch 23/50
+157/157 - 1s - loss: 0.0075 - accuracy: 0.9978 - val_loss: 0.2074 - val_accuracy: 0.9275 - 1s/epoch - 6ms/step
+Epoch 24/50
+157/157 - 1s - loss: 0.0112 - accuracy: 0.9964 - val_loss: 0.9871 - val_accuracy: 0.7700 - 1s/epoch - 6ms/step
+
+  V4 -> CNN acc: 98.95%  AUC: 0.9999
+  Confusion [true fake/real x pred fake/real]: [[982, 18], [3, 997]]
+
+============================================================
+  V5  (checkpoints_wgangp_v5/gen_final.weights.h5)
+============================================================
+Epoch 1/50
+157/157 - 5s - loss: 0.6400 - accuracy: 0.6186 - val_loss: 0.8304 - val_accuracy: 0.5000 - 5s/epoch - 29ms/step
+Epoch 2/50
+157/157 - 1s - loss: 0.4860 - accuracy: 0.7692 - val_loss: 1.8936 - val_accuracy: 0.5010 - 1s/epoch - 7ms/step
+Epoch 3/50
+157/157 - 1s - loss: 0.2792 - accuracy: 0.8960 - val_loss: 2.6838 - val_accuracy: 0.5060 - 1s/epoch - 7ms/step
+Epoch 4/50
+157/157 - 1s - loss: 0.1458 - accuracy: 0.9531 - val_loss: 2.2466 - val_accuracy: 0.5415 - 1s/epoch - 7ms/step
+Epoch 5/50
+157/157 - 1s - loss: 0.0810 - accuracy: 0.9755 - val_loss: 0.2198 - val_accuracy: 0.8975 - 1s/epoch - 6ms/step
+Epoch 6/50
+157/157 - 1s - loss: 0.0514 - accuracy: 0.9861 - val_loss: 0.2359 - val_accuracy: 0.8990 - 1s/epoch - 7ms/step
+Epoch 7/50
+157/157 - 1s - loss: 0.0308 - accuracy: 0.9914 - val_loss: 0.0293 - val_accuracy: 0.9920 - 1s/epoch - 7ms/step
+Epoch 8/50
+157/157 - 1s - loss: 0.0268 - accuracy: 0.9929 - val_loss: 0.0650 - val_accuracy: 0.9765 - 1s/epoch - 7ms/step
+Epoch 9/50
+157/157 - 1s - loss: 0.0197 - accuracy: 0.9947 - val_loss: 0.1486 - val_accuracy: 0.9380 - 996ms/epoch - 6ms/step
+Epoch 10/50
+157/157 - 1s - loss: 0.0164 - accuracy: 0.9956 - val_loss: 0.1939 - val_accuracy: 0.9405 - 1s/epoch - 7ms/step
+Epoch 11/50
+157/157 - 1s - loss: 0.0154 - accuracy: 0.9960 - val_loss: 0.0168 - val_accuracy: 0.9950 - 1s/epoch - 7ms/step
+Epoch 12/50
+157/157 - 1s - loss: 0.0174 - accuracy: 0.9941 - val_loss: 0.3857 - val_accuracy: 0.8465 - 1s/epoch - 7ms/step
+Epoch 13/50
+157/157 - 1s - loss: 0.0103 - accuracy: 0.9972 - val_loss: 0.0222 - val_accuracy: 0.9915 - 1s/epoch - 7ms/step
+Epoch 14/50
+157/157 - 1s - loss: 0.0122 - accuracy: 0.9967 - val_loss: 0.1173 - val_accuracy: 0.9665 - 1s/epoch - 7ms/step
+Epoch 15/50
+157/157 - 1s - loss: 0.0194 - accuracy: 0.9937 - val_loss: 0.1354 - val_accuracy: 0.9475 - 1s/epoch - 7ms/step
+Epoch 16/50
+157/157 - 1s - loss: 0.0057 - accuracy: 0.9988 - val_loss: 0.0305 - val_accuracy: 0.9900 - 1s/epoch - 7ms/step
+Epoch 17/50
+157/157 - 1s - loss: 0.0144 - accuracy: 0.9950 - val_loss: 0.0422 - val_accuracy: 0.9865 - 1s/epoch - 7ms/step
+Epoch 18/50
+157/157 - 1s - loss: 0.0178 - accuracy: 0.9944 - val_loss: 0.6444 - val_accuracy: 0.8655 - 1s/epoch - 7ms/step
+Epoch 19/50
+157/157 - 1s - loss: 0.0182 - accuracy: 0.9949 - val_loss: 0.0366 - val_accuracy: 0.9870 - 1s/epoch - 7ms/step
+
+  V5 -> CNN acc: 99.65%  AUC: 0.9998
+  Confusion [true fake/real x pred fake/real]: [[995, 5], [2, 998]]
+
+============================================================
+  PODSUMOWANIE CNN two-sample test (V2-V5, jeden ewaluator)
+============================================================
+Wersja     CNN acc       AUC
+V2          99.80%    1.0000
+V3          99.60%    0.9998
+V4          98.95%    0.9999
+V5          99.65%    0.9998
+
+[*] Zapisano: cnn_fooling_wszystkie_wersje.csv

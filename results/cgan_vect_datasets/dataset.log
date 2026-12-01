@@ -1,0 +1,114 @@
+============================================================
+DATASET BUILDER - CGAN MIT-BIH (CONDITIONAL + RR VECTORS)
+============================================================
+Klasy: ['N', 'L', 'R', 'A', 'V', 'F', '/', 'f']
+Train rekordy: 24
+Test rekordy:  22
+Hybrid 'f' z: ['102']
+Cap: {'N': 5000, '/': 5000}
+Aug: {'A': 3, 'F': 5, 'f': 3}
+
+============================================================
+ZBIOR TRENINGOWY
+============================================================
+
+Przetwarzanie 24 rekordow...
+
+Pobranych segmentow RAW (train): 56472
+
+=== Licznosc klas dla TRAIN RAW ===
+Klasa       Liczba       %    AAMI
+----------------------------------------
+N            37443   66.3%       N
+L             3948    7.0%       N
+R             4074    7.2%       N
+A              797    1.4%       S
+V             3658    6.5%       V
+F              405    0.7%       F
+/             5481    9.7%       Q
+f              666    1.2%       Q
+----------------------------------------
+SUMA         56472
+
+AAMI dla TRAIN RAW:
+  N: 45465
+  S: 797
+  V: 3658
+  F: 405
+  Q: 6147
+
+--- Cap i augmentacja ---
+  N: cap 37443 -> 5000
+  N: bez aug (37443)
+  L: bez aug (3948)
+  R: bez aug (4074)
+  A: aug x3: 797 -> 2391
+  V: bez aug (3658)
+  F: aug x5: 405 -> 2025
+  /: cap 5481 -> 5000
+  /: bez aug (5481)
+  f: aug x3: 666 -> 1998
+
+=== Licznosc klas dla TRAIN FINAL ===
+Klasa       Liczba       %    AAMI
+----------------------------------------
+N             5000   17.8%       N
+L             3948   14.1%       N
+R             4074   14.5%       N
+A             2391    8.5%       S
+V             3658   13.0%       V
+F             2025    7.2%       F
+/             5000   17.8%       Q
+f             1998    7.1%       Q
+----------------------------------------
+SUMA         28094
+
+AAMI dla TRAIN FINAL:
+  N: 13022
+  S: 2391
+  V: 3658
+  F: 2025
+  Q: 6998
+
+[*] Zapisano 28094 probek do cgan_vect_datasets/train.tfrecord
+
+============================================================
+ZBIOR TESTOWY
+============================================================
+
+Przetwarzanie 22 rekordow...
+
+Przetwarzanie 1 rekordow...
+
+Dodano 56 probek 'f' z rekordow ['102'] (hybrid rule)
+
+Lacznie test segmentow: 48877
+
+=== Licznosc klas dla TEST FINAL ===
+Klasa       Liczba       %    AAMI
+----------------------------------------
+N            35743   73.1%       N
+L             4123    8.4%       N
+R             1650    3.4%       N
+A             1735    3.5%       S
+V             3381    6.9%       V
+F              388    0.8%       F
+/             1541    3.2%       Q
+f              316    0.6%       Q
+----------------------------------------
+SUMA         48877
+
+AAMI dla TEST FINAL:
+  N: 41516
+  S: 1735
+  V: 3381
+  F: 388
+  Q: 1857
+
+[*] Zapisano 48877 probek do cgan_vect_datasets/test.tfrecord
+
+============================================================
+GOTOWE. Pliki w: cgan_vect_datasets/
+  - train.tfrecord (do treningu CGAN/CNN)
+  - test.tfrecord  (do ewaluacji TSTR)
+============================================================
