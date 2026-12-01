@@ -4,7 +4,7 @@ class Embedder(tf.keras.Model):
     def __init__(self, args):
         super().__init__()
         self.hidden_dim = args.hidden_dim
-        # ZMIANA: kernel_size=4 zapobiega szachownicy przy strides=2
+        # Change: kernel_size=4 prevents checkerboard artifacts with strides=2
         self.conv1 = tf.keras.layers.Conv1D(filters=self.hidden_dim, kernel_size=4, strides=2, padding="same")
         self.conv2 = tf.keras.layers.Conv1D(filters=self.hidden_dim, kernel_size=4, strides=2, padding="same")
         self.act = tf.keras.layers.LeakyReLU(alpha=0.2)

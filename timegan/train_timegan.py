@@ -1,3 +1,13 @@
+"""
+Training entry point for the adapted TimeGAN (Experiment A) on normal ECG beats.
+
+Input: 256-sample, two-channel (MLII, V5) segments centred on the R peak,
+built by data_preparation/dataset_new.py. Run from the repository root:
+    uv run python timegan/train_timegan.py
+
+This is the final iteration ("FULL_FIX"); see the README for the history.
+"""
+
 import numpy as np
 import tensorflow as tf
 import matplotlib.pyplot as plt
@@ -11,7 +21,7 @@ from TimeGAN_tensorflow2.hider.timegan.timegan import train_timegan as tg_train
 
 SEQ_LEN = 256          
 NUM_CHANNELS = 2       
-DATASET_FILE = "ekg_centered_256_N_only.tfrecord" 
+DATASET_FILE = "data/processed/ekg_centered_256_N_only.tfrecord" 
 
 CHECKPOINT_PATH = None 
 

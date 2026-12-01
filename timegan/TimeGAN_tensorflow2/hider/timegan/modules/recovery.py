@@ -14,9 +14,9 @@ class Recovery(tf.keras.Model):
         self.conv_out = tf.keras.layers.Conv1D(filters=self.feature_dim, kernel_size=4, padding="same", activation='tanh')
 
     def call(self, H, training=False):
-        x = self.deconv1(H)      # (batch, 64, hidden) › (batch, 128, hidden)
+        x = self.deconv1(H)      # (batch, 64, hidden) -> (batch, 128, hidden)
         x = self.act(x)
-        x = self.deconv2(x)      # (batch, 128, hidden) › (batch, 256, hidden)
+        x = self.deconv2(x)      # (batch, 128, hidden) -> (batch, 256, hidden)
         x = self.act(x)
         X_tilde = self.conv_out(x)
         return X_tilde

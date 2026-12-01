@@ -213,7 +213,7 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
         raise ValueError("Only 'adam' optimizer is supported in this setup.")
 
     current_time = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    train_log_dir = os.path.join('tensorboard', current_time + '-' + args.exp_name)
+    train_log_dir = os.path.join('outputs/tensorboard', current_time + '-' + args.exp_name)
     train_summary_writer = tf.summary.create_file_writer(train_log_dir)
 
     if starting_phase == 'embedding':
@@ -283,7 +283,7 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
 
         check_d_loss = model.discriminator_forward(X_mb_t, Z_mb_t, opt_d, train_D=False)
 
-        # ZMIANA 1: Podniesienie progu dla dyskryminatora do 0.4
+        # Change 1: discriminator update threshold raised to 0.4
         if random.random() < get_d_active_prob(itt, args):
             if check_d_loss > 0.4: 
                 step_d_loss = model.discriminator_forward(X_mb_t, Z_mb_t, opt_d, train_D=True)
@@ -292,7 +292,7 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
         else:
             step_d_loss = check_d_loss
 
-        # ZMIANA 3: Logowanie wizualnego preview sygnalow co 5000 krokow
+        # Change 3: log a visual preview of generated signals every 5000 steps
         if itt % 5000 == 0 and itt > 0:
             Z_preview = random_generator(5, args.z_dim, [latent_len]*5, latent_len)
             Z_preview_t = tf.convert_to_tensor(Z_preview, dtype=tf.float32)
@@ -330,7 +330,7 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
                 
                 score = abs(d_val - 0.6) + 5.0 * v_val
 
-                # ZMIANA 2: Logowanie Score do TensorBoard
+                # Change 2: log the checkpoint-selection score to TensorBoard
                 with train_summary_writer.as_default():
                     tf.summary.scalar('Score/best_score', best_score if best_score != float('inf') else score, step=itt)
                     tf.summary.scalar('Score/current_score', score, step=itt)
@@ -345,7 +345,7 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
                     model.supervisor.save_weights(os.path.join(best_dir, "supervisor.h5"))
                     model.discriminator.save_weights(os.path.join(best_dir, "discriminator.h5"))
                     with open(os.path.join(best_dir, "step.txt"), "w") as f:
-                        f.write(f"Zapisano w kroku {itt}. Best Score: {best_score}")
+                        f.write(f"Saved at step {itt}. Best Score: {best_score}")
 
                 if v_val > 0.3:
                     collapse_counter += 1
@@ -353,8 +353,8 @@ def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load
                     collapse_counter = 0
 
                 if collapse_counter >= 3:
-                    print(f"\n[STOP] Wykryto kolaps w kroku {itt} (g_loss_v za wysokie przez 3 tys. krokow)!")
-                    print(f"Najlepszy model bezpiecznie zapisano w folderze 'best' z wynikiem {best_score:.4f}.")
+                    print(f"\n[STOP] Collapse detected at step {itt} (g_loss_v too high for 3k steps)!")
+                    print(f"The best model was saved in the 'best' folder with score {best_score:.4f}.")
                     break
 
         if itt % 100 == 0:

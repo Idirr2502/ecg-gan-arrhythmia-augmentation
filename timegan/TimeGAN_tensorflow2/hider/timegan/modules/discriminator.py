@@ -4,7 +4,7 @@ class Discriminator(tf.keras.Model):
     def __init__(self, args):
         super().__init__()
         self.hidden_dim = args.hidden_dim        
-        # ZWYKLE GRU (Zadnego Bidirectional!)
+        # Plain GRU (no Bidirectional!)
         self.rnn1 = tf.keras.layers.GRU(self.hidden_dim, return_sequences=True)
         self.rnn2 = tf.keras.layers.GRU(self.hidden_dim, return_sequences=True)
         self.linear = tf.keras.layers.Dense(1, activation=None)
