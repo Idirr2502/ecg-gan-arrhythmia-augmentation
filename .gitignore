@@ -1,0 +1,23 @@
+# Data and training artifacts (MIT-BIH is downloaded by data_preparation/download_mitdb.py)
+data/
+outputs/
+*.tfrecord
+*.h5
+*.keras
+*.npz
+*.npy
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Local editor/tooling config
+CLAUDE.md
+.claude/
+
+# Internal working notes
+docs/plans/
+docs/handoff.md
