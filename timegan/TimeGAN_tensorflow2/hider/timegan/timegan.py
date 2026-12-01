@@ -75,6 +75,7 @@ class TimeGAN(tf.keras.Model):
             G_loss_S = tf.math.reduce_mean(
                 tf.keras.losses.mean_squared_error(H[:, 1:, :], H_hat_supervise[:, :-1, :])
             )
+            '''
             # Difference in "variance" between X_hat and X
             G_loss_V1 = tf.math.reduce_mean(tf.math.abs(tf.math.sqrt(tf.nn.moments(X_hat, [0])[1] + 1e-6)
                                             - tf.math.sqrt(tf.nn.moments(X, [0])[1] + 1e-6)))
@@ -82,6 +83,8 @@ class TimeGAN(tf.keras.Model):
             G_loss_V2 = tf.math.reduce_mean(tf.math.abs((tf.nn.moments(X_hat, [0])[0])
                                             - (tf.nn.moments(X, [0])[0])))
             G_loss_V = G_loss_V1 + G_loss_V2
+            '''
+            G_loss_V = tf.constant(0.0)
             #G_loss_V = tf.math.add(G_loss_V1, G_loss_V2)
             ## Sum of all G_losses
             G_loss = G_loss_U + gamma * G_loss_U_e + 100 * tf.math.sqrt(G_loss_S) + 100 * G_loss_V
@@ -178,17 +181,8 @@ class TimeGAN(tf.keras.Model):
         return E_loss
 
     # Inference
+    """
     def generate(self, Z, ori_data_num, ori_time, max_val, min_val):
-        """
-        Args:
-            Z: input random noises
-            ori_data_num: the first dimension of ori_data.shape
-            ori_time: timesteps of original data
-            max_val: the maximum value of MinMaxScaler(ori_data)
-            min_val: the minimum value of MinMaxScaler(ori_data)
-        Return:
-            generated_data: synthetic time-series data
-        """
         E_hat = self.generator(Z)
         H_hat = self.supervisor(E_hat)
         generated_data_curr = self.recovery(H_hat)
@@ -204,8 +198,40 @@ class TimeGAN(tf.keras.Model):
         generated_data = generated_data + min_val
         
         return generated_data
+    """
+    def generate(self, Z, ori_data_num, ori_time, max_val, min_val, batch_size=32):
+        """
+        Args:
+            Z: input random noises
+            ori_data_num: the first dimension of ori_data.shape
+            ori_time: timesteps of original data
+            max_val: the maximum value of MinMaxScaler(ori_data)
+            min_val: the minimum value of MinMaxScaler(ori_data)
+        Return:
+            generated_data: synthetic time-series data
+        """
+        generated = []
+        n = Z.shape[0]
+
+        for start in range(0, n, batch_size):
+            end = start + batch_size
+            Z_mb = Z[start:end]
+
+            E_hat = self.generator(Z_mb, training=False)
+            H_hat = self.supervisor(E_hat, training=False)
+            generated_data_curr = self.recovery(H_hat, training=False).numpy()
+
+            for i in range(len(Z_mb)):
+                temp = generated_data_curr[i, :ori_time[start + i], :]
+                generated.append(temp)
+
+        generated = np.array(generated)
+        generated = generated * max_val
+        generated = generated + min_val
+        return generated
 
     # Inference by autoencoder
+    """
     def ae_generate(self, ori_data, ori_data_num, ori_time, max_val, min_val):
         H = self.embedder(ori_data)
         generated_data_curr = self.recovery(H)
@@ -221,17 +247,30 @@ class TimeGAN(tf.keras.Model):
         generated_data = generated_data + min_val
 
         return generated_data
+    """
+    def ae_generate(self, ori_data, ori_data_num, ori_time, max_val, min_val, batch_size=32):
+        generated = []
+        n = ori_data.shape[0]
+
+        for start in range(0, n, batch_size):
+            end = start + batch_size
+            X_mb = ori_data[start:end]
+
+            H = self.embedder(X_mb, training=False)
+            generated_data_curr = self.recovery(H, training=False).numpy()
+
+            for i in range(len(X_mb)):
+                temp = generated_data_curr[i, :ori_time[start + i], :]
+                generated.append(temp)
+
+        generated = np.array(generated)
+        generated = generated * max_val
+        generated = generated + min_val
+        return generated
 
     # Direct inference (testing)
+    """
     def generator_inference(self, z_dim, ori_data, model_dir):
-        """This function is currently not used.
-        Args:
-            Z: input random noises
-            ori_data: the original dataset (for information extraction)
-            trained_model: trained Generator
-        Return:
-            generated_data: synthetic time-series data
-        """
         no, seq_len, dim = np.asarray(ori_data).shape
         ori_time, max_seq_len = extract_time(ori_data)
         # Normalization
@@ -261,23 +300,98 @@ class TimeGAN(tf.keras.Model):
         generated_data = generated_data + min_val
         
         return generated_data
+    """
+
+    def generator_inference(self, z_dim, ori_data, model_dir, batch_size=32):
+        """This function is currently not used.
+        Args:
+            Z: input random noises
+            ori_data: the original dataset (for information extraction)
+            trained_model: trained Generator
+        Return:
+            generated_data: synthetic time-series data
+        """
+        no, seq_len, dim = np.asarray(ori_data).shape
+        ori_time, max_seq_len = extract_time(ori_data)
+        _, min_val, max_val = MinMaxScaler(ori_data)
+
+        if z_dim == -1:
+            z_dim = dim
+
+        Z = random_generator(no, z_dim, ori_time, max_seq_len)
+
+        self.recovery.load_weights(os.path.join(model_dir, "recovery.h5"))
+        self.supervisor.load_weights(os.path.join(model_dir, "supervisor.h5"))
+        self.generator.load_weights(os.path.join(model_dir, "generator.h5"))
+
+        generated = []
+
+        for start in range(0, no, batch_size):
+            end = start + batch_size
+            Z_mb = tf.convert_to_tensor(Z[start:end], dtype=tf.float32)
+
+            E_hat = self.generator(Z_mb, training=False)
+            H_hat = self.supervisor(E_hat, training=False)
+            generated_data_curr = self.recovery(H_hat, training=False).numpy()
+
+            for i in range(len(Z_mb)):
+                temp = generated_data_curr[i, :ori_time[start + i], :]
+                generated.append(temp)
+
+        generated = np.array(generated)
+        generated = generated * max_val
+        generated = generated + min_val
+        return generated
 
 
 def train_timegan(ori_data, dynamic_time, args):
+    # ori_data: (N, T, D)
     no, seq_len, dim = np.asarray(ori_data).shape
 
-    if args.z_dim == -1:  # choose z_dim for the dimension of noises
+    # Jeśli nie ustawiono z_dim, ustaw takie samo jak liczba cech
+    if args.z_dim == -1:
         args.z_dim = dim
 
+    # Wyciągamy długości sekwencji i max_seq_len
     ori_time, max_seq_len = extract_time(ori_data)
-    # Normalization
+
+    # Normalizacja do [0,1]
     ori_data, min_val, max_val = MinMaxScaler(ori_data)
 
+    # UZUPEŁNIAMY ARGUMENTY, KTÓRYCH OCZEKUJĄ MODUŁY
+    args.max_seq_len = max_seq_len      # u Ciebie 2048
+    args.feature_dim = dim              # u Ciebie 2
+
+    # Tworzymy model TimeGAN
     model = TimeGAN(args)
 
-    # Set up optimizers
+    # ===== PRE-BUILD: poprawne dummy tensory dla wszystkich pod-sieci =====
+    # X: (batch, T, D)
+    dummy_X = tf.random.uniform(
+        shape=[args.batch_size, args.max_seq_len, args.feature_dim]
+    )
+    # Z: (batch, T, Z)
+    dummy_Z = tf.random.uniform(
+        shape=[args.batch_size, args.max_seq_len, args.z_dim]
+    )
+
+    # Embedder: X -> H  (hidden_dim)
+    dummy_H = model.embedder(dummy_X)
+    # Recovery: H -> X_tilde
+    _ = model.recovery(dummy_H)
+    # Generator: Z -> H_hat
+    dummy_H_hat = model.generator(dummy_Z)
+    # Supervisor: H -> H_supervise
+    _ = model.supervisor(dummy_H)
+    # Discriminator: działa na przestrzeni H (prawdziwej/syntetycznej)
+    _ = model.discriminator(dummy_H_hat)
+    # ===== KONIEC PRE-BUILD =====
+
+    # Ustawiamy optymalizator (legacy.Adam, żeby nie było problemu z var-key)
     if args.optimizer == 'adam':
-        optimizer = tf.keras.optimizers.Adam(epsilon=args.epsilon)
+        optimizer = tf.keras.optimizers.legacy.Adam(epsilon=args.epsilon)
+    else:
+        raise ValueError("Only 'adam' optimizer is supported in this setup.")
 
     print('Set up Tensorboard')
     current_time = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -388,14 +502,32 @@ def train_timegan(ori_data, dynamic_time, args):
         end = time.time()
         print('Train jointly time elapsed: {} sec'.format(end-start))
 
+    # === Save trained TimeGAN components ===
+    model_dir = os.path.join(train_log_dir, "models")
+    os.makedirs(model_dir, exist_ok=True)
+
+    # Save each component
+    model.embedder.save_weights(os.path.join(model_dir, "embedder.h5"))
+    model.recovery.save_weights(os.path.join(model_dir, "recovery.h5"))
+    model.generator.save_weights(os.path.join(model_dir, "generator.h5"))
+    model.supervisor.save_weights(os.path.join(model_dir, "supervisor.h5"))
+    model.discriminator.save_weights(os.path.join(model_dir, "discriminator.h5"))
+
+    print(f"[INFO] Saved TimeGAN models to: {model_dir}")
+
+    preview_no = 10
+    preview_idx = np.random.choice(no, size=preview_no, replace=False)
+
+    preview_time = [ori_time[i] for i in preview_idx]
 
     ## Synthetic data generation
     if args.gen_type == 'autoencoder':
-        input_ori = tf.convert_to_tensor(ori_data, dtype=tf.float32)
-        generated_data = model.ae_generate(input_ori, no, ori_time, max_val, min_val)
-    else:    
-        Z_mb = random_generator(no, args.z_dim, ori_time, args.max_seq_len)
+        input_ori = tf.convert_to_tensor(ori_data[preview_idx], dtype=tf.float32)
+        generated_data = model.ae_generate(input_ori, preview_no, preview_time, max_val, min_val)
+    else:
+        Z_mb = random_generator(preview_no, args.z_dim, preview_time, args.max_seq_len)
         Z_mb = tf.convert_to_tensor(Z_mb, dtype=tf.float32)
-        generated_data = model.generate(Z_mb, no, ori_time, max_val, min_val)
+        generated_data = model.generate(Z_mb, preview_no, preview_time, max_val, min_val)
+
 
     return generated_data, train_log_dir
