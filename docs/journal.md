@@ -2,6 +2,11 @@
 
 Newest entries first.
 
+## 2026-12-01 — Steps 10–11: README review, Polish version, final checks
+- An independent review (fresh model, with the thesis PDF and logs) found factual imprecisions in the README draft: 73 % N attributed to the training set (it is the test set), an unsupported explanation of the 5-class AAMI result, 99 % detectability generalized to V7 (it was measured only for the unconditional WGAN-GP), the second MIT-BIH lead (mostly V1, not V5). All fixed. Added limitations agreed with Jakub: Hybrid gain also present in V6 (not specific to V7), single runs (TRTR noise 0.346–0.373), λ_ac chosen on test patients; new section "What I would do differently". Transitional conditioning is described as in the thesis; a note says the scripts are the last preserved versions.
+- README.pl.md created (full Polish version). Readability: ECG glossary, version map, plain-language framing of FiLM/AC-GAN, TimeGAN debugging details collapsed.
+- Final check: clean clone → `uv sync` → `pytest` 24/24; no private paths or tooling files tracked; all commits by Jakub Kojło with the GitHub no-reply address.
+
 ## 2026-12-01 — Steps 5–9: TimeGAN history, model scripts cleaned, results, README draft
 - TimeGAN: git history upstream `mcps5601/TimeGAN-tensorflow2` (unchanged) → iteration 0 snapshot from 2025-12-30 (2048 samples, 1 channel; recovered from a private repo) → final thesis version → cleanup. Only the files used by `train_timegan.py` are included; the upstream MIT licence is kept.
 - wgan_gp/ (4 scripts) and cgan/ (3 scripts): originals imported, then cleaned up (English comments/messages, paths, UTF-8/LF; A100 ptxas workaround kept with an English comment). The logic check now compares only the interpolated expressions of f-strings (a reworded message changed the f-string structure → false positive); all 22 files pass, and a mutation inside an f-string expression is still caught.
