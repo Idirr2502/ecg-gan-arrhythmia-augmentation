@@ -1,24 +1,24 @@
 # -*- coding: utf-8 -*-
 """
-CNN Two-Sample Classifier Test dla WGAN-GP - ewaluacja wersji V2-V5 w jednym przebiegu.
+CNN two-sample classifier test for WGAN-GP - evaluates versions V2-V5 in a single run.
 
-Oparty 1:1 na oryginalnym cnn_discriminator.py uzytkownika (ta sama architektura CNN,
-ten sam protokol danych i split z random_state=26). Dodano TYLKO:
-  - petle po wersjach V2-V5
-  - przelacznik architektury generatora (V2-V4 bez attention, V5 z attention)
+Based 1:1 on the original cnn_discriminator.py (same CNN architecture,
+same data protocol and split with random_state=26). Added ONLY:
+  - a loop over versions V2-V5
+  - a generator architecture switch (V2-V4 without attention, V5 with attention)
 
-Dzieki identycznemu CNN i splitowi liczby sa bezposrednio porownywalne miedzy
-wersjami ORAZ z historycznymi wynikami (V2 99.95, V3 99.70, V4 99.30, V5 99.90).
+Thanks to the identical CNN and split, the numbers are directly comparable between
+versions AND with earlier results (V2 99.95, V3 99.70, V4 99.30, V5 99.90).
 
-CNN laduje TYLKO generator (nie krytyka) - zgodne z tym, ze V2 ma tylko gen_final.
+Only the generator is loaded (not the critic) - V2 has only gen_final.
 """
 
 import os, sys, warnings, site
 warnings.filterwarnings("ignore")
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-os.environ["TF_XLA_FLAGS"] = "--tf_xla_auto_jit=0"   # fix bug ptxas 12.3.x na A100
+os.environ["TF_XLA_FLAGS"] = "--tf_xla_auto_jit=0"   # workaround for a ptxas 12.3.x bug on the A100 cluster
 
-# ptxas fix (sciezki NVIDIA, jak w oryginale)
+# ptxas fix (NVIDIA library paths; harmless where they do not exist)
 try:
     site_packages = site.getsitepackages()[0]
     nvidia_base = os.path.join(site_packages, "nvidia")
@@ -49,7 +49,7 @@ from sklearn.model_selection import train_test_split
 
 tf.get_logger().setLevel("ERROR")
 
-# ========= KONFIG (zgodny z oryginalnym cnn_discriminator.py) =========
+# ========= CONFIG (same as the original cnn_discriminator.py) =========
 SEQ_LEN = 256
 NUM_CHANNELS = 2
 LATENT_DIM = 128
@@ -65,14 +65,14 @@ CNN_EPOCHS = 50
 CNN_LR = 1e-4
 PATIENCE = 8
 
-TFRECORD_PATH = "ekg_centered_256_N_only.tfrecord"
+TFRECORD_PATH = "data/processed/ekg_centered_256_N_only.tfrecord"
 
-# Wersje: (nazwa, checkpoint, czy_attention)
+# Versions: (name, checkpoint, uses_attention)
 VERSIONS = [
-    ("V2", "checkpoints_wgangp_v2/gen_final.weights.h5", False),
-    ("V3", "checkpoints_wgangp_v3/gen_final.weights.h5", False),
-    ("V4", "checkpoints_wgangp_v4/gen_final.weights.h5", False),
-    ("V5", "checkpoints_wgangp_v5/gen_final.weights.h5", True),
+    ("V2", "outputs/checkpoints_wgangp_v2/gen_final.weights.h5", False),
+    ("V3", "outputs/checkpoints_wgangp_v3/gen_final.weights.h5", False),
+    ("V4", "outputs/checkpoints_wgangp_v4/gen_final.weights.h5", False),
+    ("V5", "outputs/checkpoints_wgangp_v5/gen_final.weights.h5", True),
 ]
 
 # ========= DATASET =========
@@ -88,7 +88,7 @@ def load_real_signals(ds_path, n_total):
 
 # ========= GENERATORY (dwie architektury) =========
 def define_generator_plain():
-    """V2-V4: Sequential bez attention (jak train_wgan_v4)."""
+    """V2-V4: Sequential, without attention (as in train_wgan_v4)."""
     base_steps = SEQ_LEN // 16
     g = Sequential(name="Generator")
     g.add(Input(shape=(LATENT_DIM,)))
@@ -108,7 +108,7 @@ def _attention_block(x, name="attn"):
     return Add(name=f"{name}_add")([x, attn])
 
 def define_generator_attn():
-    """V5: functional z self-attention (jak train_wgan_v5)."""
+    """V5: functional, with self-attention (as in train_wgan_v5)."""
     base_steps = SEQ_LEN // 16
     inp = Input(shape=(LATENT_DIM,))
     x = Dense(base_steps * 256)(inp); x = LeakyReLU(0.2)(x); x = Reshape((base_steps, 256))(x)
@@ -135,7 +135,7 @@ def generate_fake_signals(generator, n_total, batch_size=256):
         done += bs
     return np.concatenate(samples, axis=0).astype(np.float32)
 
-# ========= CNN DISCRIMINATOR (1:1 z oryginalu uzytkownika) =========
+# ========= CNN DISCRIMINATOR (1:1 with the original) =========
 def define_cnn_discriminator():
     inp = Input(shape=(SEQ_LEN, NUM_CHANNELS))
     x = Conv1D(32, kernel_size=7, padding="same")(inp)
@@ -154,7 +154,7 @@ def define_cnn_discriminator():
     return m
 
 def build_split(real, fake):
-    """Identyczny protokol jak oryginal: stratified, random_state=26."""
+    """Same protocol as the original: stratified, random_state=26."""
     X = np.concatenate([real, fake], axis=0)
     y = np.concatenate([np.ones(len(real)), np.zeros(len(fake))]).astype(np.float32)
     X_temp, X_test, y_temp, y_test = train_test_split(
@@ -165,7 +165,7 @@ def build_split(real, fake):
 
 def evaluate_version(name, ckpt, use_attn, real):
     if not os.path.exists(ckpt):
-        print(f"[{name}] BRAK checkpointu: {ckpt} - pomijam")
+        print(f"[{name}] checkpoint NOT FOUND: {ckpt} - skipping")
         return None
     print(f"\n{'='*60}\n  {name}  ({ckpt})\n{'='*60}")
     gen = define_generator_attn() if use_attn else define_generator_plain()
@@ -189,9 +189,9 @@ def evaluate_version(name, ckpt, use_attn, real):
 
 def main():
     if not os.path.exists(TFRECORD_PATH):
-        print(f"[BLAD] Brak {TFRECORD_PATH}"); return
+        print(f"[ERROR] Missing {TFRECORD_PATH}"); return
     n_total = N_TRAIN_PER_CLASS + N_VAL_PER_CLASS + N_TEST_PER_CLASS
-    print(f"[*] Wczytuje {n_total} realnych pobudzen z {TFRECORD_PATH} ...")
+    print(f"[*] Loading {n_total} real beats from {TFRECORD_PATH} ...")
     real = load_real_signals(TFRECORD_PATH, n_total)
     print(f"    Shape: {real.shape}, range [{real.min():.3f}, {real.max():.3f}]")
 
@@ -201,17 +201,17 @@ def main():
         if r: results.append(r)
 
     print("\n" + "="*60)
-    print("  PODSUMOWANIE CNN two-sample test (V2-V5, jeden ewaluator)")
+    print("  SUMMARY CNN two-sample test (V2-V5, one evaluator)")
     print("="*60)
-    print(f"{'Wersja':<8}{'CNN acc':>10}{'AUC':>10}")
+    print(f"{'Version':<8}{'CNN acc':>10}{'AUC':>10}")
     for name, acc, auc in results:
         print(f"{name:<8}{acc*100:>9.2f}%{auc:>10.4f}")
 
-    with open("cnn_fooling_wszystkie_wersje.csv","w") as f:
-        f.write("wersja,cnn_acc,auc\n")
+    with open("outputs/cnn_fooling_wszystkie_wersje.csv","w") as f:
+        f.write("version,cnn_acc,auc\n")
         for name, acc, auc in results:
             f.write(f"{name},{acc:.4f},{auc:.4f}\n")
-    print("\n[*] Zapisano: cnn_fooling_wszystkie_wersje.csv")
+    print("\n[*] Saved: outputs/cnn_fooling_wszystkie_wersje.csv")
 
 if __name__ == "__main__":
     main()

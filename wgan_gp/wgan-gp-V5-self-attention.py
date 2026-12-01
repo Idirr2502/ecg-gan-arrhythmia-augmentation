@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
 """
-WGAN-GP V5 - PELNY RETRENING OD ZERA z dwoma duzymi zmianami:
+WGAN-GP V5 - FULL RETRAINING FROM SCRATCH with two major changes:
 
-  1. Self-Attention w generatorze
-     Multi-Head Self-Attention po blokach upsamplujacych. Pozwala generatorowi
-     modelowac dlugozakresowe zaleznosci w sygnale - adresuje 'deep fingerprint'
-     problem gdzie generator mial systematyczne odchylenia ksztaltu Q-R-S-T mimo
-     poprawnej lokalnej morfologii.
-     Inspiracja: SAGAN (Zhang et al. 2018).
+  1. Self-attention in the generator
+     Multi-head self-attention after the upsampling blocks. It lets the generator
+     model long-range dependencies in the signal - addresses the 'deep fingerprint'
+     problem, where the generator showed systematic Q-R-S-T shape deviations despite
+     correct local morphology.
+     Inspiration: SAGAN (Zhang et al. 2018).
 
-  2. Feature Matching Loss w generatorze
-     Critic zwraca teraz (logit, feature_map). Generator dodatkowo minimalizuje
-     roznice srednich aktywacji w feature mapie critic'a dla real vs fake.
-     Inspiracja: Improved Techniques for Training GANs (Salimans 2016).
+  2. Feature matching loss in the generator
+     The critic now returns (logit, feature_map). The generator additionally minimizes
+     the difference of mean activations in the critic's feature map for real vs fake.
+     Inspiration: Improved Techniques for Training GANs (Salimans et al. 2016).
 
-Zachowujemy z V2/V3/V4: multi-scale critic, boundary loss, spectral loss,
-DC loss, notch loss. Architektura wokol attention - ta sama.
+Kept from V2/V3/V4: multi-scale critic, boundary loss, spectral loss,
+DC loss, notch loss. The architecture around attention is unchanged.
 """
 
 import os
@@ -23,7 +23,9 @@ import sys
 import site
 
 # ==========================================
-# 1. KONFIGURACJA SRODOWISKA (ptxas fix)
+# 1. ENVIRONMENT SETUP (ptxas fix)
+# Workaround for a ptxas/CUDA issue on the university A100 cluster: add the CUDA
+# libraries installed via pip to PATH/LD_LIBRARY_PATH. Harmless where the paths do not exist.
 # ==========================================
 try:
     site_packages = site.getsitepackages()[0]
@@ -49,10 +51,10 @@ try:
     os.environ["LD_LIBRARY_PATH"] = current_ld
 
 except Exception as e:
-    print(f"[Warning] Nie udalo sie automatycznie skonfigurowac sciezek NVIDIA: {e}")
+    print(f"[Warning] Could not configure NVIDIA paths automatically: {e}")
 
 # ==========================================
-# 2. IMPORTY
+# 2. IMPORTS
 # ==========================================
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 import numpy as np
@@ -74,7 +76,7 @@ from tqdm import tqdm
 
 tf.get_logger().setLevel("ERROR")
 
-# ========= KONFIG =========
+# ========= CONFIG =========
 SEQ_LEN = 256
 NUM_CHANNELS = 2
 LATENT_DIM = 128
@@ -86,18 +88,18 @@ SPECTRAL_LAMBDA = 1.0
 BOUNDARY_LAMBDA = 1.0
 DC_LAMBDA = 5.0
 NOTCH_LAMBDA = 3.0
-FM_LAMBDA = 10.0             # [V5] NOWE - waga feature matching loss
+FM_LAMBDA = 10.0             # [V5] NEW - feature matching loss weight
 
 SAMPLING_RATE = 360
 NOTCH_IDX_LOW = int(48 * SEQ_LEN / SAMPLING_RATE)
 NOTCH_IDX_HIGH = int(62 * SEQ_LEN / SAMPLING_RATE)
 
 # [V5] Self-attention config
-ATTN_HEADS = 4               # liczba glowic w MultiHeadAttention
-ATTN_KEY_DIM = 32            # wymiar klucza/wartosci per glowica
+ATTN_HEADS = 4               # number of heads in MultiHeadAttention
+ATTN_KEY_DIM = 32            # key/value dimension per head
 
-TFRECORD_PATH = "ekg_centered_256_N_only.tfrecord"
-CKPT_DIR = "checkpoints_wgangp_v5"
+TFRECORD_PATH = "data/processed/ekg_centered_256_N_only.tfrecord"
+CKPT_DIR = "outputs/checkpoints_wgangp_v5"
 
 # ========= DATASET =========
 def parse_example(example_proto):
@@ -117,13 +119,13 @@ def load_dataset(path):
     ds = ds.prefetch(tf.data.AUTOTUNE)
     return ds
 
-# ========= MODELE =========
+# ========= MODELS =========
 
 def attention_block(x, name="attn"):
-    """[V5] Self-attention z residual connection.
+    """[V5] Self-attention with a residual connection.
     
-    x ma ksztalt [batch, time, channels].
-    MultiHeadAttention w Keras pracuje natywnie na sekwencjach 1D.
+    x has shape [batch, time, channels].
+    Keras MultiHeadAttention works natively on 1D sequences.
     """
     # Pre-norm + attention
     x_norm = LayerNormalization(name=f"{name}_norm")(x)
@@ -136,11 +138,11 @@ def attention_block(x, name="attn"):
 
 
 def define_generator():
-    """[V5] Generator z self-attention po srodkowym bloku upsamplingu.
+    """[V5] Generator with self-attention after the middle upsampling block.
     
-    Self-attention dodajemy gdy sygnal ma juz wystarczajaco dluga sekwencje
-    (po 2 blokach upsampling = 64 kroki) zeby attention mial co modelowac,
-    ale przed pelna rozdzielczoscia (256) zeby koszt obliczeniowy byl OK.
+    Self-attention is added once the sequence is long enough
+    (after 2 upsampling blocks = 64 steps) for attention to have something to model,
+    but before full resolution (256) to keep the compute cost acceptable.
     """
     base_steps = SEQ_LEN // 16   # = 16
     
@@ -149,40 +151,40 @@ def define_generator():
     x = LeakyReLU(0.2)(x)
     x = Reshape((base_steps, 256))(x)  # (16, 256)
 
-    # Blok 1: 16 -> 32
+    # Block 1: 16 -> 32
     x = UpSampling1D(size=2)(x)
     x = Conv1D(256, kernel_size=15, padding="same")(x)
     x = LayerNormalization()(x)
     x = LeakyReLU(0.2)(x)
 
-    # Blok 2: 32 -> 64
+    # Block 2: 32 -> 64
     x = UpSampling1D(size=2)(x)
     x = Conv1D(128, kernel_size=15, padding="same")(x)
     x = LayerNormalization()(x)
     x = LeakyReLU(0.2)(x)
 
-    # [V5] SELF-ATTENTION przy rozdzielczosci 64x128
-    # 64 punkty czasowe to 'najmniejszy' sensowny attention - widzi globalna strukture
-    # ale jeszcze nie jest za drogie pamieciowo
+    # [V5] SELF-ATTENTION at resolution 64x128
+    # 64 time steps is the 'smallest' sensible attention - it sees the global structure
+    # but is not yet too expensive in memory
     x = attention_block(x, name="g_attn1")
 
-    # Blok 3: 64 -> 128
+    # Block 3: 64 -> 128
     x = UpSampling1D(size=2)(x)
     x = Conv1D(64, kernel_size=15, padding="same")(x)
     x = LayerNormalization()(x)
     x = LeakyReLU(0.2)(x)
 
-    # Blok 4: 128 -> 256
+    # Block 4: 128 -> 256
     x = UpSampling1D(size=2)(x)
     x = Conv1D(32, kernel_size=15, padding="same")(x)
     x = LayerNormalization()(x)
     x = LeakyReLU(0.2)(x)
     
-    # [V5] Drugi attention block przy pelnej rozdzielczosci (256x32)
-    # Tu attention modeluje 'ostateczne' korelacje miedzy pozycjami
+    # [V5] Second attention block at full resolution (256x32)
+    # Here attention models the 'final' correlations between positions
     x = attention_block(x, name="g_attn2")
 
-    # Wyg³adzenie
+    # Smoothing
     x = Conv1D(16, kernel_size=7, padding="same")(x)
     x = LeakyReLU(0.2)(x)
     out = Conv1D(NUM_CHANNELS, kernel_size=5, padding="same", activation="tanh")(x)
@@ -191,11 +193,11 @@ def define_generator():
 
 
 def define_critic():
-    """[V5] Multi-scale critic ZWRACAJACY TEZ FEATURE MAP.
+    """[V5] Multi-scale critic that ALSO RETURNS A FEATURE MAP.
     
-    Drugi output (features) sluzy do feature matching loss w generatorze.
-    Wybieramy aktywacje przed Concatenate - to 'srodkowa' reprezentacja,
-    nie za niska, nie za wysoka.
+    The second output (features) feeds the feature matching loss of the generator.
+    Activations before Concatenate are used - a 'middle' representation,
+    neither too low-level nor too high-level.
     """
     inp = Input(shape=(SEQ_LEN, NUM_CHANNELS))
     
@@ -209,19 +211,19 @@ def define_critic():
             x = Dropout(0.2)(x)
         branches.append(Flatten()(x))
     
-    # [V5] Feature map - srednie aktywacje wszystkich galezi
+    # [V5] Feature map - mean activations of all branches
     features = Concatenate(name="critic_features")(branches)
     
-    # Glowica klasyfikacyjna
+    # Decision head
     x = Dense(256)(features)
     x = LayerNormalization()(x)
     x = LeakyReLU(0.2)(x)
     logit = Dense(1, name="critic_logit")(x)
     
-    # [V5] Dwa wyjscia: logit (jak wczesniej) + features (do FM loss)
+    # [V5] Two outputs: logit (as before) + features (for the FM loss)
     return Model(inp, [logit, features], name="Critic")
 
-# ========= STRATY =========
+# ========= LOSSES =========
 def spectral_loss(real, fake):
     real_fft = tf.abs(tf.signal.rfft(tf.transpose(real, [0, 2, 1])))
     fake_fft = tf.abs(tf.signal.rfft(tf.transpose(fake, [0, 2, 1])))
@@ -246,10 +248,10 @@ def notch_match_loss(real, fake):
     return tf.reduce_mean(tf.abs(real_band - fake_band))
 
 def feature_matching_loss(real_features, fake_features):
-    """[V5] Roznica srednich aktywacji feature map critic'a real vs fake.
+    """[V5] Difference of mean critic feature-map activations, real vs fake.
     
-    Klasyczny FM loss z Salimans 2016. Generator ma byc 'taki sam'
-    z perspektywy wewnetrznych cech critic'a, nie tylko jego decyzji.
+    Classic FM loss from Salimans et al. 2016. The generator should look 'the same'
+    from the perspective of the critic's internal features, not only its decision.
     """
     real_mean = tf.reduce_mean(real_features, axis=0)
     fake_mean = tf.reduce_mean(fake_features, axis=0)
@@ -260,13 +262,13 @@ def feature_matching_loss(real_features, fake_features):
 def train_step(real_batch, generator, critic, g_opt, c_opt):
     bs = tf.shape(real_batch)[0]
 
-    # ===== Trening krytyka =====
+    # ===== Critic training =====
     for _ in range(CRITIC_STEPS):
         z = tf.random.normal([bs, LATENT_DIM])
         with tf.GradientTape() as tape:
             fake = generator(z, training=True)
             
-            # [V5] Critic zwraca (logit, features) - bierzemy logit do straty
+            # [V5] The critic returns (logit, features) - the logit is used for the loss
             c_real_logit, _ = critic(real_batch, training=True)
             c_fake_logit, _ = critic(fake, training=True)
             
@@ -287,12 +289,12 @@ def train_step(real_batch, generator, critic, g_opt, c_opt):
         c_grads = tape.gradient(c_loss, critic.trainable_variables)
         c_opt.apply_gradients(zip(c_grads, critic.trainable_variables))
 
-    # ===== Trening generatora =====
+    # ===== Generator training =====
     z = tf.random.normal([bs, LATENT_DIM])
     with tf.GradientTape() as tape:
         fake = generator(z, training=True)
         
-        # [V5] Bierzemy oba wyjscia critic'a - logit do adv loss, features do FM
+        # [V5] Both critic outputs are used - logit for the adversarial loss, features for FM
         c_fake_logit, fake_features = critic(fake, training=True)
         _, real_features = critic(real_batch, training=True)
         
@@ -315,7 +317,7 @@ def train_step(real_batch, generator, critic, g_opt, c_opt):
 
     return c_loss, g_loss, g_spec, g_bound, g_dc, g_notch, g_fm, wasserstein_estimate
 
-# ========= NARZEDZIA =========
+# ========= UTILITIES =========
 def plot_samples(generator, n=5, title="samples"):
     z = tf.random.normal([n, LATENT_DIM])
     x = generator(z, training=False).numpy()
@@ -336,12 +338,12 @@ def plot_samples(generator, n=5, title="samples"):
     plt.close()
 
 def diagnostic(generator, real_sample_batch):
-    """Pelna diagnostyka - DC, notch, izolinia, T-region."""
+    """Full diagnostics - DC, notch, isoline, T region."""
     z = tf.random.normal([200, LATENT_DIM])
     fake = generator(z, training=False).numpy()
     real = real_sample_batch[:200].numpy()
     
-    # DC, izolinia, T-region
+    # DC, isoline, T region
     fake_dc = np.abs(fake.mean(axis=1)).mean()
     real_dc = np.abs(real.mean(axis=1)).mean()
     fake_iso = np.std(fake[:, :30, 0])
@@ -371,24 +373,24 @@ def print_diagnostic(diag, label):
     print(f"    Notch:     Real={rn:.4f}  Fake={fn:.4f}  ratio={fn/max(rn,1e-6):.2f}x", flush=True)
 
 
-# ========= TRENING =========
+# ========= TRAINING =========
 def train():
     ds = load_dataset(TFRECORD_PATH)
 
-    print("[System] Sanity check zakresu danych...")
+    print("[System] Sanity check of the data range...")
     sample_batch = next(iter(ds))
     print(f"    Real range: [{tf.reduce_min(sample_batch):.3f}, {tf.reduce_max(sample_batch):.3f}]")
 
-    print("\n[V5] Budowa modelu z self-attention + feature matching...")
+    print("\n[V5] Building the model with self-attention + feature matching...")
     generator = define_generator()
     critic = define_critic()
     
     print(f"\n[V5] Generator params: {generator.count_params():,}")
     print(f"[V5] Critic params:    {critic.count_params():,}")
-    print(f"[V5] Self-attention:   {ATTN_HEADS} heads x {ATTN_KEY_DIM} dim @ 64 i 256 krokow")
-    print(f"[V5] Straty: ADV + Spec({SPECTRAL_LAMBDA}) + Bound({BOUNDARY_LAMBDA}) + "
+    print(f"[V5] Self-attention:   {ATTN_HEADS} heads x {ATTN_KEY_DIM} dim @ 64 and 256 steps")
+    print(f"[V5] Losses: ADV + Spec({SPECTRAL_LAMBDA}) + Bound({BOUNDARY_LAMBDA}) + "
           f"DC({DC_LAMBDA}) + Notch({NOTCH_LAMBDA}) + FM({FM_LAMBDA})")
-    print(f"[V5] EPOCHS={EPOCHS}, zapisy do {CKPT_DIR}\n")
+    print(f"[V5] EPOCHS={EPOCHS}, saving to {CKPT_DIR}\n")
 
     g_opt = Adam(1e-4, beta_1=0.0, beta_2=0.9)
     c_opt = Adam(1e-4, beta_1=0.0, beta_2=0.9)
@@ -401,9 +403,9 @@ def train():
     except:
         num_batches = sum(1 for _ in ds)
 
-    print(f"Start treningu na: {tf.config.list_physical_devices('GPU')}")
+    print(f"Training on: {tf.config.list_physical_devices('GPU')}")
     
-    # Stan poczatkowy - powinno byc szumem (model nieuczony)
+    # Initial state - should be noise (untrained model)
     print_diagnostic(diagnostic(generator, sample_batch), "START (random init)")
 
     for epoch in range(1, EPOCHS + 1):
@@ -437,30 +439,30 @@ def train():
 
         pbar.close()
 
-        print(f"Podsumowanie Epoch {epoch:03d} -> "
+        print(f"Summary epoch {epoch:03d} -> "
               f"C: {np.mean(c_losses):.3f} | G: {np.mean(g_losses):.3f} | "
               f"FM: {np.mean(g_fms):.4f} | DC: {np.mean(g_dcs):.4f} | "
               f"Notch: {np.mean(g_notches):.3f} | Bound: {np.mean(g_bounds):.3f} | "
               f"W-Est: {np.mean(w_ests):.3f}", flush=True)
 
-        # Diagnostyka co 10 epok
+        # Diagnostics every 10 epochs
         if epoch % 10 == 0:
             print_diagnostic(diagnostic(generator, sample_batch), f"e{epoch:03d}")
 
-        # Zapisy: czesciej na poczatku, potem co 10
+        # Checkpoints: more often at the start, then every 10 epochs
         if (epoch <= 20 and epoch % 2 == 0) or (epoch > 20 and epoch % 10 == 0):
             plot_samples(generator, n=5, title=f"Epoch {epoch}")
             generator.save_weights(os.path.join(CKPT_DIR, f"gen_e{epoch:03d}.weights.h5"))
             critic.save_weights(os.path.join(CKPT_DIR, f"crit_e{epoch:03d}.weights.h5"))
 
-    # Finalne
+    # Final
     plot_samples(generator, n=5, title="Final")
     generator.save_weights(os.path.join(CKPT_DIR, "gen_final.weights.h5"))
     critic.save_weights(os.path.join(CKPT_DIR, "crit_final.weights.h5"))
     
     print_diagnostic(diagnostic(generator, sample_batch), "FINAL")
-    print(f"\n[V5] Zapisano finalne wagi do {CKPT_DIR}/gen_final.weights.h5")
-    print(f"[V5] Aby ewaluowac, zmien w cnn_discriminator.py:")
+    print(f"\n[V5] Saved final weights to {CKPT_DIR}/gen_final.weights.h5")
+    print(f"[V5] To evaluate, set in cnn_discriminator.py:")
     print(f"     CKPT_DIR = '{CKPT_DIR}'")
     print(f"     GEN_CHECKPOINT = 'gen_final.weights.h5'")
 
