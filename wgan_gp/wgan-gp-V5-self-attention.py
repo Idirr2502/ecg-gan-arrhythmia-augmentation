@@ -111,7 +111,7 @@ def parse_example(example_proto):
 
 def load_dataset(path):
     if not os.path.exists(path):
-        raise FileNotFoundError(f"Nie znaleziono pliku: {path}")
+        raise FileNotFoundError(f"File not found: {path}")
     ds = tf.data.TFRecordDataset(path)
     ds = ds.map(parse_example, num_parallel_calls=tf.data.AUTOTUNE)
     ds = ds.shuffle(8192)

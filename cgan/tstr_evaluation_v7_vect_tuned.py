@@ -1,18 +1,21 @@
 # -*- coding: utf-8 -*-
 """
-TSTR Evaluation V3 (VECT) - sygnal + wektor RR, 3 scenariusze (TSTR/TRTR/HYBRID).
+TSTR evaluation V3 (VECT) for the final cGAN V7 - signal + R-R vector,
+3 scenarios (TSTR / TRTR / HYBRID) at two class granularities (8 MIT-BIH, 5 AAMI).
 
-KLUCZOWA NAPRAWA - DWUSTRUMIENIOWY KLASYFIKATOR:
-  Poprzednio: Concatenate([Flatten(sygnal) ~3968 cech, RR 3 cechy]) -> RR ginelo
-  (0.07% cech) i niznormalizowane sekundy rozwalaly gradient.
+  TSTR   - Train on Synthetic, Test on Real
+  TRTR   - Train on Real, Test on Real (reference)
+  HYBRID - train on real + synthetic, test on real
 
-  Teraz:
-    - Strumien sygnalu: Conv -> Flatten -> Dense(128)  (kompaktowy embedding)
-    - Strumien RR:      Dense(32) -> Dense(32)          (wlasne MLP)
-    - Fuzja:            Concatenate([128, 32]) -> RR to 20% cech, realnie wplywa
-    - RR znormalizowane z-score (statystyki z rr_stats.npz, te same co w treningu)
+KEY FIX - TWO-STREAM CLASSIFIER:
+  Before: Concatenate([Flatten(signal) ~3968 features, R-R 3 features]) -> R-R got lost
+  (0.07% of the features) and unnormalized seconds broke the gradient.
 
-Brak polskich znakow diakrytycznych.
+  Now:
+    - Signal stream: Conv -> Flatten -> Dense(128)  (compact embedding)
+    - R-R stream:    Dense(32) -> Dense(32)          (its own MLP)
+    - Fusion:        Concatenate([128, 32]) -> R-R is 20% of the features and really matters
+    - R-R z-score normalized (statistics from rr_stats.npz, the same as in training)
 """
 
 import os
@@ -23,6 +26,8 @@ import warnings
 warnings.filterwarnings("ignore")
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 
+# ptxas fix for the university A100 cluster: add the pip-installed CUDA libraries
+# to PATH/LD_LIBRARY_PATH. Harmless where these paths do not exist.
 try:
     site_packages = site.getsitepackages()[0]
     nvidia_base = os.path.join(site_packages, "nvidia")
@@ -68,7 +73,7 @@ from sklearn.utils.class_weight import compute_class_weight
 tf.get_logger().setLevel("ERROR")
 
 # ============================================
-# KONFIGURACJA
+# CONFIGURATION
 # ============================================
 SEQ_LEN = 256
 NUM_CHANNELS = 2
@@ -97,23 +102,23 @@ PATIENCE = 10
 MIXUP_ALPHA = 0.2
 USE_MIXUP = True
 
-# Wymiary embeddingow w klasyfikatorze (balans sygnal vs RR)
+# Embedding sizes in the classifier (signal vs R-R balance)
 SIG_EMB_DIM = 128
 RR_EMB_DIM = 32
 
-CGAN_CKPT = "checkpoints_cgan_v7tun_vect/gen_final.weights.h5"
-TRAIN_TFRECORD = "cgan_vect_datasets/train.tfrecord"
-TEST_TFRECORD = "cgan_vect_datasets/test.tfrecord"
-RR_STATS_PATH = "cgan_vect_datasets/rr_stats.npz"
-OUTPUT_DIR = "tstr_evaluation_v7tun_vect"
+CGAN_CKPT = "outputs/checkpoints_cgan_v7tun_vect/gen_final.weights.h5"
+TRAIN_TFRECORD = "data/processed/cgan_vect_datasets/train.tfrecord"
+TEST_TFRECORD = "data/processed/cgan_vect_datasets/test.tfrecord"
+RR_STATS_PATH = "data/processed/cgan_vect_datasets/rr_stats.npz"
+OUTPUT_DIR = "outputs/tstr_evaluation_v7tun_vect"
 
 
 # ============================================
-# STATYSTYKI RR
+# R-R STATISTICS
 # ============================================
 def load_rr_stats(path):
     if not os.path.exists(path):
-        raise FileNotFoundError(f"Brak {path}. Uruchom dataset_vect.py")
+        raise FileNotFoundError(f"Missing {path}. Run data_preparation/dataset_cgan_vect.py first")
     data = np.load(path)
     return data["mean"].astype(np.float32), data["std"].astype(np.float32)
 
@@ -124,7 +129,7 @@ print(f"[*] RR stats: mean={RR_MEAN}, std={RR_STD}")
 
 
 # ============================================
-# WCZYTYWANIE (z-score RR przy wczytaniu)
+# LOADING (z-score R-R normalization on load)
 # ============================================
 def parse_example(example_proto):
     feature_description = {
@@ -139,7 +144,7 @@ def parse_example(example_proto):
 
 
 def load_tfrecord_to_arrays(path):
-    print(f"[*] Wczytuje {path} ...")
+    print(f"[*] Loading {path} ...")
     ds = tf.data.TFRecordDataset(path).map(parse_example)
     X_sig_list, X_rr_list, y_list = [], [], []
     for sig, rr, label_onehot in ds.as_numpy_iterator():
@@ -150,12 +155,12 @@ def load_tfrecord_to_arrays(path):
     X_rr = np.array(X_rr_list, dtype=np.float32)
     y_8 = np.array(y_list, dtype=np.int32)
     y_aami = np.array([AAMI_IDX[AAMI_MAPPING[CLASSES_ORDER[i]]] for i in y_8])
-    print(f"    Loaded {len(X_sig)} samples (signal + RR znorm)")
+    print(f"    Loaded {len(X_sig)} samples (signal + RR norm)")
     return X_sig, X_rr, y_8, y_aami
 
 
 # ============================================
-# GENERATOR (musi byc zgodny z train_cgan_vect.py)
+# GENERATOR (must match the training script cgan_vect_v7_tuned.py)
 # ============================================
 def film_modulation(feat, label, n_filters, name):
     gamma = Dense(n_filters, name=f"{name}_gamma")(label)
@@ -198,7 +203,7 @@ def define_generator():
 
 
 def generate_synthetic_dataset(generator, n_per_class=5000):
-    print(f"\n[*] Generowanie {n_per_class} syntetykow per klasa (signal + RR)")
+    print(f"\n[*] Generating {n_per_class} synthetic beats per class (signal + RR)")
     X_sig_all, X_rr_all, y_all = [], [], []
     for cls_idx in range(NUM_CLASSES):
         sig_samples, rr_samples = [], []
@@ -209,7 +214,7 @@ def generate_synthetic_dataset(generator, n_per_class=5000):
             label = tf.one_hot([cls_idx] * bs, NUM_CLASSES)
             fake_sig, fake_rr = generator([z, label], training=False)
             sig_samples.append(fake_sig.numpy())
-            rr_samples.append(fake_rr.numpy())  # juz znormalizowane (generator uczyl sie na znorm)
+            rr_samples.append(fake_rr.numpy())  # already normalized (the generator was trained on normalized R-R)
             n_done += bs
         X_sig_all.append(np.concatenate(sig_samples, axis=0))
         X_rr_all.append(np.concatenate(rr_samples, axis=0))
@@ -231,7 +236,7 @@ def generate_synthetic_dataset(generator, n_per_class=5000):
 def build_hybrid_dataset(X_real_sig, X_real_rr, y_real,
                          X_synth_sig, X_synth_rr, y_synth,
                          num_classes, target_per_class=5000, label_names=None):
-    print(f"\n[*] HYBRID dataset (target {target_per_class}/klasa)")
+    print(f"\n[*] HYBRID dataset (target {target_per_class}/class)")
     Xs_parts, Xr_parts, y_parts = [], [], []
     for cls_idx in range(num_classes):
         cls_name = label_names[cls_idx] if label_names else str(cls_idx)
@@ -317,13 +322,13 @@ class MixupGenerator(Sequence):
 
 
 # ============================================
-# KLASYFIKATOR DWUSTRUMIENIOWY (balans wymiarow)
+# TWO-STREAM CLASSIFIER (balanced dimensions)
 # ============================================
 def define_cnn_classifier(num_classes):
     inp_sig = Input(shape=(SEQ_LEN, NUM_CHANNELS), name="signal_input")
     inp_rr = Input(shape=(RR_DIM,), name="rr_input")
 
-    # --- Strumien sygnalu ---
+    # --- Signal stream ---
     x = Conv1D(32, 7, padding="same")(inp_sig)
     x = BatchNormalization()(x)
     x = LeakyReLU(0.1)(x)
@@ -347,13 +352,13 @@ def define_cnn_classifier(num_classes):
     sig_emb = LeakyReLU(0.1)(sig_emb)
     sig_emb = Dropout(0.3)(sig_emb)
 
-    # --- Strumien RR (wlasne MLP) ---
+    # --- R-R stream (own MLP) ---
     r = Dense(RR_EMB_DIM)(inp_rr)
     r = LeakyReLU(0.1)(r)
     r = Dense(RR_EMB_DIM)(r)
     r = LeakyReLU(0.1)(r)
 
-    # --- Fuzja zbalansowana: 128 vs 32 (RR = 20% cech) ---
+    # --- Balanced fusion: 128 vs 32 (R-R = 20% of the features) ---
     fused = Concatenate(name="balanced_fusion")([sig_emb, r])
     fused = Dense(64)(fused)
     fused = LeakyReLU(0.1)(fused)
@@ -368,17 +373,17 @@ def define_cnn_classifier(num_classes):
 
 
 # ============================================
-# TRAIN I EVAL
+# TRAIN AND EVAL
 # ============================================
 def train_and_eval_cnn(X_tr_sig, X_tr_rr, y_train,
                        X_te_sig, X_te_rr, y_test,
                        num_classes, label_names, scenario_name, use_mixup=True):
     print("\n" + "=" * 70)
-    print(" ", scenario_name, "-", num_classes, "klas")
+    print(" ", scenario_name, "-", num_classes, "classes")
     print("=" * 70)
 
     train_counts = np.bincount(y_train, minlength=num_classes)
-    print(f"  Train: {len(X_tr_sig)} | rozklad: {train_counts.tolist()}")
+    print(f"  Train: {len(X_tr_sig)} | distribution: {train_counts.tolist()}")
 
     cw_values = compute_class_weight('balanced', classes=np.arange(num_classes), y=y_train)
     class_weights_dict = dict(zip(np.arange(num_classes), cw_values))
@@ -399,18 +404,18 @@ def train_and_eval_cnn(X_tr_sig, X_tr_rr, y_train,
     es = EarlyStopping(monitor="val_loss", patience=PATIENCE,
                        restore_best_weights=True, verbose=1, mode='min')
 
-    # class_weight tylko gdy niezbalansowany (TRTR)
+    # class_weight only when the set is imbalanced (TRTR)
     counts = np.bincount(ytr, minlength=num_classes)
     is_balanced = counts.max() / max(counts.min(), 1) < 1.5
     fit_kwargs = {'epochs': CNN_EPOCHS, 'callbacks': [es], 'verbose': 2,
                   'validation_data': ([Xva_s, Xva_r], yva)}
     if not is_balanced:
         fit_kwargs['class_weight'] = class_weights_dict
-        print("  class_weight: TAK (niezbalansowany)")
+        print("  class_weight: YES (imbalanced)")
     else:
-        print("  class_weight: NIE (zbalansowany)")
+        print("  class_weight: NO (balanced)")
     if use_mixup:
-        print(f"  Mixup: TAK (intra-class, alpha={MIXUP_ALPHA})")
+        print(f"  Mixup: YES (intra-class, alpha={MIXUP_ALPHA})")
 
     cnn.fit(train_gen, **fit_kwargs)
 
@@ -424,13 +429,13 @@ def train_and_eval_cnn(X_tr_sig, X_tr_rr, y_train,
     f1_per_class = f1_score(y_test, y_pred, average=None, labels=list(range(num_classes)), zero_division=0)
     cm = confusion_matrix(y_test, y_pred, labels=list(range(num_classes)))
 
-    print("\n  WYNIKI:")
+    print("\n  RESULTS:")
     print(f"    Accuracy:          {acc:.4f}")
     print(f"    Balanced Accuracy: {bal_acc:.4f}")
     print(f"    Cohen's Kappa:     {kappa:.4f}")
     print(f"    F1 macro:          {f1_macro:.4f}")
     print(f"    F1 weighted:       {f1_weighted:.4f}")
-    print("\n  F1 per klasa:")
+    print("\n  F1 per class:")
     for i, name in enumerate(label_names):
         print(f"    {name}: {f1_per_class[i]:.4f}")
     print("\n  Confusion matrix (rows=true):")
@@ -448,7 +453,7 @@ def train_and_eval_cnn(X_tr_sig, X_tr_rr, y_train,
 
 
 # ============================================
-# WYKRESY
+# PLOTS
 # ============================================
 def plot_confusion_heatmap(results, output_path, keys):
     n = len(keys)
@@ -500,7 +505,7 @@ def plot_f1_per_class_3scenarios(results, output_path):
         ax.set_xticks(x)
         ax.set_xticklabels(labels)
         ax.set_ylabel('F1')
-        ax.set_title(f'F1 per klasa - {nk} klas')
+        ax.set_title(f'F1 per class - {nk} classes')
         ax.set_ylim([0, 1])
         ax.legend(loc='upper right', fontsize=9)
         ax.grid(axis='y', alpha=0.3)
@@ -517,11 +522,11 @@ def plot_f1_per_class_3scenarios(results, output_path):
 
 def print_final_summary(results):
     print("\n" + "=" * 88)
-    print("                    PODSUMOWANIE TSTR EVAL V3 (VECT)")
+    print("                    SUMMARY TSTR EVAL V3 (VECT)")
     print("=" * 88)
-    print(f"\n  CNN dwustrumieniowy (sygnal {SIG_EMB_DIM} + RR {RR_EMB_DIM}), Mixup alpha={MIXUP_ALPHA}")
+    print(f"\n  Two-stream CNN (signal {SIG_EMB_DIM} + RR {RR_EMB_DIM}), Mixup alpha={MIXUP_ALPHA}")
     print("\n{:<30}{:>7}{:>10}{:>10}{:>10}{:>10}{:>10}".format(
-        "Scenariusz", "Klasy", "Acc", "BalAcc", "Kappa", "F1m", "F1w"))
+        "Scenario", "Classes", "Acc", "BalAcc", "Kappa", "F1m", "F1w"))
     print("-" * 87)
     for key, name in [('tstr_8', 'TSTR 8-class'), ('trtr_8', 'TRTR 8-class'),
                       ('hybrid_8', 'HYBRID 8-class'), ('tstr_5', 'TSTR AAMI'),
@@ -533,7 +538,7 @@ def print_final_summary(results):
                 r['cohen_kappa'], r['f1_macro'], r['f1_weighted']))
 
     print("\n" + "=" * 88)
-    print("  STOSUNKI")
+    print("  RATIOS")
     print("=" * 88)
     for nk in ['8', '5']:
         tstr, trtr, hybrid = results.get('tstr_' + nk), results.get('trtr_' + nk), results.get('hybrid_' + nk)
@@ -548,7 +553,7 @@ def print_final_summary(results):
             print(f"    HYBRID/TRTR F1m: {r_f1:.3f}  "
                   f"BalAcc: {hybrid['balanced_accuracy']/max(trtr['balanced_accuracy'],1e-6):.3f}")
             if r_f1 > 1.0:
-                print("      [SUKCES] Augmentacja poprawia klasyfikator")
+                print("      [SUCCESS] Augmentation improves the classifier")
 
 
 # ============================================
@@ -557,18 +562,18 @@ def print_final_summary(results):
 def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     print("=" * 88)
-    print("  TSTR EVAL V3 (VECT) - dwustrumieniowy CNN + RR z-score")
+    print("  TSTR EVAL V3 (VECT) - two-stream CNN + R-R z-score")
     print("=" * 88)
 
     for p in [CGAN_CKPT, TRAIN_TFRECORD, TEST_TFRECORD, RR_STATS_PATH]:
         if not os.path.exists(p):
-            print("BLAD: brak", p)
+            print("ERROR: missing", p)
             return
 
     X_tr_sig, X_tr_rr, y8_tr, ya_tr = load_tfrecord_to_arrays(TRAIN_TFRECORD)
     X_te_sig, X_te_rr, y8_te, ya_te = load_tfrecord_to_arrays(TEST_TFRECORD)
 
-    print("\n[*] Ladowanie generatora...")
+    print("\n[*] Loading the generator...")
     generator = define_generator()
     generator.load_weights(CGAN_CKPT)
 
@@ -607,7 +612,7 @@ def main():
                            [('tstr_5', 'TSTR AAMI'), ('trtr_5', 'TRTR AAMI'), ('hybrid_5', 'HYBRID AAMI')])
     plot_f1_per_class_3scenarios(results, os.path.join(OUTPUT_DIR, "f1_per_class.png"))
     print_final_summary(results)
-    print("\n[*] Wyniki w:", OUTPUT_DIR)
+    print("\n[*] Results in:", OUTPUT_DIR)
 
 
 if __name__ == "__main__":
