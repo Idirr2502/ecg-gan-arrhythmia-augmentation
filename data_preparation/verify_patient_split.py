@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Weryfikacja inter-patient: ktore rekordy (pacjenci) dostarczaja probek
-klas L i R w zbiorze TRAIN vs TEST.
+Inter-patient check: which records (patients) provide the class L and R beats
+in the TRAIN vs TEST set.
 
-Cel: empirycznie potwierdzic (na WLASNYCH danych, nie z literatury), czy
-zrodla L/R w train i test to rozlaczne grupy pacjentow. To jest dowod
-pod wniosek o inter-patient generalization gap dla L.
+Goal: confirm empirically (on our own data, not from the literature) whether the
+L/R sources in train and test are disjoint groups of patients. This is the evidence
+behind the inter-patient generalization gap observed for class L.
 
-Uruchom z tego samego katalogu co dataset_vect.py (potrzebuje data/mitdb).
-Nie wymaga treningu. Czas: ~1-2 min.
+Run from the repository root (needs data/mitdb). No training required. Time: ~1-2 min.
 """
 import wfdb
 from collections import defaultdict
@@ -24,13 +23,13 @@ TEST_RECORDS = ["100","103","105","111","113","117","121","123","200",
                 "232","233","234","217"]
 
 def count_per_record(records):
-    """Zwraca {klasa: {rekord: liczba}} dla danej listy rekordow."""
+    """Returns {class: {record: count}} for the given list of records."""
     out = defaultdict(lambda: defaultdict(int))
     for rec in records:
         try:
             ann = wfdb.rdann(f"{DATA_PATH}/{rec}", 'atr')
         except Exception as e:
-            print(f"  [pominieto {rec}: {e}]")
+            print(f"  [skipped {rec}: {e}]")
             continue
         for sym in ann.symbol:
             if sym in CLASS_TO_IDX:
@@ -42,38 +41,38 @@ def report(klasa, train_counts, test_counts):
     te = test_counts.get(klasa, {})
     tr_recs = {r for r, n in tr.items() if n > 0}
     te_recs = {r for r, n in te.items() if n > 0}
-    print(f"\n=== Klasa {klasa} ===")
-    print(f"  TRAIN: {sum(tr.values())} probek z rekordow {sorted(tr_recs)}")
+    print(f"\n=== Class {klasa} ===")
+    print(f"  TRAIN: {sum(tr.values())} beats from records {sorted(tr_recs)}")
     for r in sorted(tr_recs, key=lambda x: -tr[x]):
         print(f"      {r}: {tr[r]}")
-    print(f"  TEST:  {sum(te.values())} probek z rekordow {sorted(te_recs)}")
+    print(f"  TEST:  {sum(te.values())} beats from records {sorted(te_recs)}")
     for r in sorted(te_recs, key=lambda x: -te[x]):
         print(f"      {r}: {te[r]}")
     wspolne = tr_recs & te_recs
-    print(f"  >>> Wspolne rekordy (ci sami pacjenci): {sorted(wspolne) if wspolne else 'BRAK - pelny inter-patient'}")
-    # Koncentracja: ile % probek pochodzi z 1 dominujacego rekordu
+    print(f"  >>> Shared records (same patients): {sorted(wspolne) if wspolne else 'NONE - fully inter-patient'}")
+    # Concentration: what % of the beats comes from the single dominant record
     if tr:
         dom_tr = max(tr.values()) / sum(tr.values()) * 100
-        print(f"  >>> TRAIN: dominujacy rekord = {dom_tr:.0f}% probek tej klasy")
+        print(f"  >>> TRAIN: dominant record = {dom_tr:.0f}% of this class")
     if te:
         dom_te = max(te.values()) / sum(te.values()) * 100
-        print(f"  >>> TEST:  dominujacy rekord = {dom_te:.0f}% probek tej klasy")
+        print(f"  >>> TEST:  dominant record = {dom_te:.0f}% of this class")
 
 def main():
-    print("Liczenie L i R per rekord (TRAIN)...")
+    print("Counting L and R per record (TRAIN)...")
     train_counts = count_per_record(TRAIN_RECORDS)
-    print("Liczenie L i R per rekord (TEST)...")
+    print("Counting L and R per record (TEST)...")
     test_counts = count_per_record(TEST_RECORDS)
 
     for klasa in ['L', 'R']:
         report(klasa, train_counts, test_counts)
 
     print("\n" + "="*60)
-    print("INTERPRETACJA:")
-    print("  Jesli L (train) i L (test) to rozlaczne rekordy ORAZ")
-    print("  kazdy zbior jest zdominowany przez 1-2 pacjentow ->")
-    print("  to dowod na inter-patient generalization gap: model")
-    print("  uczy sie morfologii kilku pacjentow, testowany na innych.")
+    print("INTERPRETATION:")
+    print("  If L (train) and L (test) come from disjoint records AND")
+    print("  each set is dominated by 1-2 patients ->")
+    print("  this is evidence of an inter-patient generalization gap: the model")
+    print("  learns the morphology of a few patients and is tested on others.")
     print("="*60)
 
 if __name__ == "__main__":

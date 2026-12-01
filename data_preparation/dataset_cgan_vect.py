@@ -1,19 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-Dataset builder dla CGAN MIT-BIH (CONDITIONAL) z cechami R-R.
+Dataset builder for the conditional GAN (MIT-BIH, 8 beat classes) with R-R features.
 
-ZMIANA WZGLEDEM POPRZEDNIEJ WERSJI:
-  - Po zbudowaniu zbioru TRAIN liczone sa statystyki z-score (srednia, std)
-    dla 3 cech RR i zapisywane do cgan_vect_datasets/rr_stats.npz
-  - W tfrecord nadal zapisujemy SUROWE RR w sekundach (do wykresow/interpretacji).
-    Normalizacja stosowana jest dopiero przy wczytaniu w train_cgan i tstr_eval.
-  - Dzieki temu sekundy moga byc "nieprecyzyjne" - z-score i tak sprowadza je
-    do wspolnej skali (odchylenie od sredniej), wiec jednostka przestaje miec znaczenie.
+  - After the TRAIN set is built, z-score statistics (mean, std) of the 3 R-R
+    features are computed and saved to rr_stats.npz.
+  - The TFRecords store RAW R-R intervals in seconds (for plots/interpretation).
+    Normalization is applied only when loading the data for cGAN training and
+    TSTR evaluation, so the unit itself does not matter - the z-score brings
+    the features to a common scale (deviation from the mean).
 
-Format example w TFRecord:
+TFRecord example format:
   signal: float[256*2]
   label:  float[8]   one-hot
-  rr_features: float[3]  SUROWE sekundy (pre-RR, post-RR, local-median-RR)
+  rr_features: float[3]  RAW seconds (pre-RR, post-RR, local-median-RR)
 """
 
 import wfdb
@@ -31,7 +30,7 @@ from utilities import filters
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 # ============================================
-# KONFIGURACJA
+# CONFIGURATION
 # ============================================
 RANDOM_SEED = 42
 random.seed(RANDOM_SEED)
@@ -60,6 +59,7 @@ AAMI_MAPPING = {
     '/': 'Q', 'f': 'Q',
 }
 
+# Inter-patient split: no record (patient) appears in both sets
 TRAIN_RECORDS = ["101", "102", "104", "106", "107", "108", "109", "112", "115",
                  "116", "118", "119", "122", "201", "203", "205", "207", "208",
                  "209", "212", "215", "220", "223", "230"]
@@ -68,18 +68,19 @@ TEST_RECORDS = ["100", "103", "105", "111", "113", "117", "121", "123", "200",
                 "202", "210", "213", "214", "219", "221", "222", "228", "231",
                 "232", "233", "234", "217"]
 
+# Hybrid rule: class 'f' from record 102 goes to TEST, the rest of 102 to TRAIN
 F_HYBRID_RECORDS = ["102"]
 
 CAP_LIMITS = {'N': 5000, '/': 5000}
 AUG_MULTIPLIERS = {'A': 3, 'F': 5, 'f': 3}
 
 DATA_PATH = "data/mitdb"
-OUTPUT_DIR = "cgan_vect_datasets"
+OUTPUT_DIR = "data/processed/cgan_vect_datasets"
 RR_STATS_PATH = os.path.join(OUTPUT_DIR, "rr_stats.npz")
 
 
 # ============================================
-# FILTRY I NORMALIZACJA SYGNALU
+# SIGNAL FILTERING AND NORMALIZATION
 # ============================================
 def signal_filtering(sig_nd):
     if sig_nd.ndim == 1:
@@ -122,14 +123,14 @@ def normalize_segment(segment):
 
 
 # ============================================
-# EKSTRAKCJA SEGMENTOW + R-R FEATURES
+# SEGMENT EXTRACTION + R-R FEATURES
 # ============================================
 def extract_segments_from_record(record_name, data_path, time_shift=0):
     try:
         record = wfdb.rdrecord(f"{data_path}/{record_name}")
         annotation = wfdb.rdann(f"{data_path}/{record_name}", 'atr')
     except Exception as e:
-        print(f"[BLAD] {record_name}: {e}")
+        print(f"[ERROR] {record_name}: {e}")
         return []
 
     if record.p_signal.shape[1] < NUM_CHANNELS:
@@ -181,14 +182,14 @@ def augment_segment(segment):
 
 
 # ============================================
-# BUDOWANIE ZBIOROW
+# BUILDING THE DATASETS
 # ============================================
 def collect_segments(records, data_path, hybrid_f_records=None, take_f_from_hybrid=False):
     if hybrid_f_records is None:
         hybrid_f_records = []
 
     all_segments = []
-    print(f"\nPrzetwarzanie {len(records)} rekordow...")
+    print(f"\nProcessing {len(records)} records...")
 
     for rec_name in records:
         is_hybrid = rec_name in hybrid_f_records
@@ -213,14 +214,14 @@ def apply_cap_and_aug(segments, records_for_aug, data_path):
     for seg, label, rr_features in segments:
         by_class[label].append((seg, rr_features))
 
-    print("\n--- Cap i augmentacja ---")
+    print("\n--- Cap and augmentation ---")
     final = []
 
     for label in CLASSES_ORDER:
         original = by_class.get(label, [])
         n_orig = len(original)
         if n_orig == 0:
-            print(f"  {label}: BRAK probek")
+            print(f"  {label}: NO samples")
             continue
 
         if label in CAP_LIMITS:
@@ -246,39 +247,39 @@ def apply_cap_and_aug(segments, records_for_aug, data_path):
             print(f"  {label}: aug x{aug_mult}: {n_orig} -> {len(augmented)}")
             final.extend([(s, label, rr) for s, rr in augmented])
         else:
-            print(f"  {label}: bez aug ({n_orig})")
+            print(f"  {label}: no aug ({n_orig})")
             final.extend([(s, label, rr) for s, rr in original])
 
     return final
 
 
 # ============================================
-# STATYSTYKI RR (z-score) - liczone na TRAIN
+# R-R STATISTICS (z-score) - computed on TRAIN
 # ============================================
 def compute_and_save_rr_stats(train_segments, path):
     """
-    Liczy srednia i std dla 3 cech RR na zbiorze TRAIN.
-    Zapisuje do .npz. Stosowane pozniej przy wczytaniu (train_cgan, tstr_eval).
+    Computes mean and std of the 3 R-R features on the TRAIN set.
+    Saved to .npz and applied later when loading data (cGAN training, TSTR evaluation).
     """
     rr_all = np.array([rr for _, _, rr in train_segments], dtype=np.float64)
     mean = rr_all.mean(axis=0)
     std = rr_all.std(axis=0)
-    # Guard - gdyby ktoras cecha miala zerowa wariancje
+    # Guard in case a feature has zero variance
     std = np.where(std < 1e-6, 1.0, std)
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
     np.savez(path, mean=mean.astype(np.float32), std=std.astype(np.float32))
 
-    print("\n=== Statystyki RR (z-score, liczone na TRAIN) ===")
-    print(f"  {'Cecha':<12}{'srednia [s]':>14}{'std [s]':>12}")
+    print("\n=== R-R statistics (z-score, computed on TRAIN) ===")
+    print(f"  {'Feature':<12}{'mean [s]':>14}{'std [s]':>12}")
     names = ['pre_RR', 'post_RR', 'local_RR']
     for i, nm in enumerate(names):
         print(f"  {nm:<12}{mean[i]:>14.4f}{std[i]:>12.4f}")
-    print(f"  [*] Zapisano statystyki RR do {path}")
+    print(f"  [*] Saved R-R statistics to {path}")
 
 
 # ============================================
-# ZAPIS DO TFRECORD
+# WRITING TFRECORDS
 # ============================================
 def write_tfrecord(segments_with_labels, output_path):
     random.shuffle(segments_with_labels)
@@ -303,8 +304,8 @@ def write_tfrecord(segments_with_labels, output_path):
 
 def report_class_counts(segments_with_labels, name):
     counts = Counter(label for _, label, _ in segments_with_labels)
-    print(f"\n=== Licznosc klas dla {name} ===")
-    print(f"{'Klasa':<8}{'Liczba':>10}{'%':>8}{'AAMI':>8}")
+    print(f"\n=== Class counts for {name} ===")
+    print(f"{'Class':<8}{'Count':>10}{'%':>8}{'AAMI':>8}")
     print("-" * 40)
     total = len(segments_with_labels)
     for cls in CLASSES_ORDER:
@@ -313,7 +314,7 @@ def report_class_counts(segments_with_labels, name):
         aami = AAMI_MAPPING.get(cls, '?')
         print(f"{cls:<8}{n:>10}{pct:>7.1f}%{aami:>8}")
     print("-" * 40)
-    print(f"{'SUMA':<8}{total:>10}")
+    print(f"{'TOTAL':<8}{total:>10}")
 
 
 # ============================================
@@ -328,7 +329,7 @@ def main():
 
     # ====== TRAIN ======
     print("\n" + "=" * 60)
-    print("ZBIOR TRENINGOWY")
+    print("TRAINING SET")
     print("=" * 60)
 
     train_segs = collect_segments(
@@ -336,22 +337,22 @@ def main():
         hybrid_f_records=F_HYBRID_RECORDS,
         take_f_from_hybrid=False
     )
-    print(f"\nPobranych segmentow RAW (train): {len(train_segs)}")
+    print(f"\nRAW segments extracted (train): {len(train_segs)}")
     report_class_counts(train_segs, "TRAIN RAW")
 
     train_final = apply_cap_and_aug(train_segs, TRAIN_RECORDS, DATA_PATH)
     report_class_counts(train_final, "TRAIN FINAL")
 
-    # >>> NOWE: licz statystyki RR na finalnym TRAIN i zapisz <<<
+    # R-R statistics are computed on the final TRAIN set
     compute_and_save_rr_stats(train_final, RR_STATS_PATH)
 
     train_path = os.path.join(OUTPUT_DIR, "train.tfrecord")
     n_train = write_tfrecord(train_final, train_path)
-    print(f"\n[*] Zapisano {n_train} probek do {train_path}")
+    print(f"\n[*] Saved {n_train} samples to {train_path}")
 
     # ====== TEST ======
     print("\n" + "=" * 60)
-    print("ZBIOR TESTOWY")
+    print("TEST SET")
     print("=" * 60)
 
     test_segs_standard = collect_segments(
@@ -364,21 +365,21 @@ def main():
         hybrid_f_records=F_HYBRID_RECORDS,
         take_f_from_hybrid=True
     )
-    print(f"\nDodano {len(test_segs_hybrid)} probek 'f' z {F_HYBRID_RECORDS} (hybrid rule)")
+    print(f"\nAdded {len(test_segs_hybrid)} 'f' samples from {F_HYBRID_RECORDS} (hybrid rule)")
 
     test_final = test_segs_standard + test_segs_hybrid
-    print(f"\nLacznie test segmentow: {len(test_final)}")
+    print(f"\nTotal test segments: {len(test_final)}")
     report_class_counts(test_final, "TEST FINAL")
 
     test_path = os.path.join(OUTPUT_DIR, "test.tfrecord")
     n_test = write_tfrecord(test_final, test_path)
-    print(f"\n[*] Zapisano {n_test} probek do {test_path}")
+    print(f"\n[*] Saved {n_test} samples to {test_path}")
 
     print("\n" + "=" * 60)
-    print(f"GOTOWE. Pliki w: {OUTPUT_DIR}/")
+    print(f"DONE. Files in: {OUTPUT_DIR}/")
     print("  - train.tfrecord")
     print("  - test.tfrecord")
-    print("  - rr_stats.npz  (statystyki z-score dla RR)")
+    print("  - rr_stats.npz  (z-score statistics for R-R)")
     print("=" * 60)
 
 

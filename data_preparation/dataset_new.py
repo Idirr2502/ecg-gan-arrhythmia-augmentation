@@ -1,3 +1,11 @@
+"""
+Dataset builder for the unconditional experiments (TimeGAN, WGAN-GP): normal beats only.
+
+All 48 MIT-BIH records are filtered, globally normalized and cut into 256-sample
+windows centred on the R peak (100 samples before R). Only normal beats
+('N' and '.') are kept, capped at MAX_SAMPLES, and written to a TFRecord.
+"""
+
 import wfdb
 import matplotlib.pyplot as plt
 from utilities import filters
@@ -53,7 +61,7 @@ def normalize_global_record(sig_nd):
     return normalized_sig_nd
 
 def balance_dataset(segments, labels, allowed_labels):
-    print("\n--- PRZYGOTOWANIE ZBIORU ---")
+    print("\n--- PREPARING THE DATASET ---")
     class_dict = {}
     for seg, lbl_set in zip(segments, labels):
         valid_labels = [l for l in lbl_set if l in allowed_labels]
@@ -68,7 +76,7 @@ def balance_dataset(segments, labels, allowed_labels):
         class_dict[primary_label].append((seg, lbl_set))
         
     counts = {k: len(v) for k, v in class_dict.items()}
-    print(f"Rozklad poczatkowy: {counts}")
+    print(f"Initial distribution: {counts}")
     
     if not counts:
         return [], []
@@ -77,7 +85,7 @@ def balance_dataset(segments, labels, allowed_labels):
     if min_count > MAX_SAMPLES:
         min_count = MAX_SAMPLES
         
-    print(f"Docinanie klas do liczby: {min_count} (Limit maksymalny: {MAX_SAMPLES})")
+    print(f"Trimming classes to: {min_count} (maximum limit: {MAX_SAMPLES})")
     
     balanced_segments = []
     balanced_labels = []
@@ -92,7 +100,7 @@ def balance_dataset(segments, labels, allowed_labels):
     return balanced_segments, balanced_labels
 
 def plot_class_samples(segments, labels, allowed_labels):
-    print(f"Generowanie podgladu (Filtr Lowcut={lowcut}Hz)...")
+    print(f"Generating preview (filter lowcut={lowcut}Hz)...")
     samples_to_plot = {}
     
     for seg, lbl_set in zip(segments, labels):
@@ -114,18 +122,18 @@ def plot_class_samples(segments, labels, allowed_labels):
         axs[idx].plot(time_axis, seg[:, 0], label='MLII (Ch0)', linewidth=1.2)
         axs[idx].plot(time_axis, seg[:, 1], label='V5 (Ch1)', alpha=0.7, linewidth=1.2)
         
-        axs[idx].axhline(0, color='r', linestyle='--', alpha=0.5, label='Izolinia (0)')
-        axs[idx].axvline(x=SAMPLES_BEFORE_R/sampling_rate, color='g', linestyle=':', alpha=0.5, label='Centrum QRS')
+        axs[idx].axhline(0, color='r', linestyle='--', alpha=0.5, label='Isoline (0)')
+        axs[idx].axvline(x=SAMPLES_BEFORE_R/sampling_rate, color='g', linestyle=':', alpha=0.5, label='QRS centre')
         
-        axs[idx].set_title(f"Klasa: {cls_name} (Filtr: {lowcut}Hz - 120Hz)")
+        axs[idx].set_title(f"Class: {cls_name} (filter: {lowcut}Hz - 120Hz)")
         axs[idx].set_ylim([-1.1, 1.1])
         axs[idx].grid(True, alpha=0.3)
         axs[idx].legend(loc='upper right')
         
-    plt.xlabel("Czas [s]")
+    plt.xlabel("Time [s]")
     plt.tight_layout()
-    plt.savefig("podglad_klas_N_only.png")
-    print("Zapisano podglad do: podglad_klas_N_only.png\n")
+    plt.savefig("data/processed/class_preview_N_only.png")
+    print("Saved preview to: data/processed/class_preview_N_only.png\n")
 
 def write_tfrecord(segments, labels, filename):
     combined = list(zip(segments, labels))
@@ -192,7 +200,7 @@ def segment_centered_ecg(record_name, path, filter=True, normalize=True):
 def segment_multiple_ecg(record_list, data_path, filter=True, normalize=True):
     all_segments = []
     all_labels = []
-    print(f"Przetwarzanie {len(record_list)} rekordow z MIT-BIH...")
+    print(f"Processing {len(record_list)} MIT-BIH records...")
     for record_name in record_list:
         segments, labels = segment_centered_ecg(record_name, data_path, filter, normalize)
         all_segments.extend(segments)
@@ -216,8 +224,8 @@ if __name__ == "__main__":
 
     if len(balanced_segments) > 0:
         plot_class_samples(balanced_segments, balanced_labels, allowed_labels)
-        output_file = "ekg_centered_256_N_only.tfrecord"
+        output_file = "data/processed/ekg_centered_256_N_only.tfrecord"
         num_written = write_tfrecord(balanced_segments, balanced_labels, output_file)
-        print(f"KONIEC: Zapisano {num_written} segmentow do {output_file}.")
+        print(f"DONE: saved {num_written} segments to {output_file}.")
     else:
-        print("Blad: Brak danych.")
+        print("Error: no data.")

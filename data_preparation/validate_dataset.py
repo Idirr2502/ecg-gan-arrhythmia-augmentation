@@ -1,3 +1,12 @@
+"""
+Sanity check of the normal-beat dataset with NeuroKit2: is an R peak detected in
+every segment, and is it at the expected position (sample 100)?
+
+A 256-sample window is too short for NeuroKit2's peak detector, so each segment
+is tiled N_REPEATS times into a longer signal and the detected peaks are mapped
+back onto the 0-255 window.
+"""
+
 import tensorflow as tf
 import numpy as np
 import neurokit2 as nk
@@ -5,14 +14,14 @@ import os
 import time
 
 # === CONFIG ===
-FILE_PATH = "ekg_centered_256_N_only.tfrecord"
+FILE_PATH = "data/processed/ekg_centered_256_N_only.tfrecord"
 SEQ_LEN = 256
 NUM_CHANNELS = 2
 SAMPLING_RATE = 360
 
-# --- ZMIANY DLA KROTKIEGO OKNA ---
-TARGET_PEAK = 100  # Pik R ustawilismy na 100. probce
-N_REPEATS = 5      # Ile razy skleic sygnal ze soba, zeby NK2 mial "rozbieg"
+# --- SETTINGS FOR THE SHORT WINDOW ---
+TARGET_PEAK = 100  # the R peak is placed at sample 100
+N_REPEATS = 5      # how many times to tile the signal so NK2 has a "run-up"
 
 def parse_example(example_proto):
     feature_description = {
@@ -43,25 +52,25 @@ def validate_full_dataset():
 
     for sig in parsed_dataset:
         total_count += 1
-        sig_np = sig.numpy()[:, 0] # Analizujemy kanal MLII
+        sig_np = sig.numpy()[:, 0] # analyse the MLII channel
         
         try:
-            # 1. SKLEJANIE: Tworzymy sztuczny, dlugi sygnal
+            # 1. TILING: build an artificial, longer signal
             glued_sig = np.tile(sig_np, N_REPEATS)
             
-            # 2. CZYSZCZENIE I SZUKANIE PIKOW NA DLUGIM SYGNALE
+            # 2. CLEANING AND PEAK DETECTION ON THE LONG SIGNAL
             cleaned = nk.ecg_clean(glued_sig, sampling_rate=SAMPLING_RATE)
             _, info = nk.ecg_peaks(cleaned, sampling_rate=SAMPLING_RATE, correct_artifacts=False)
             
             peaks_glued = info['ECG_R_Peaks']
             
             if len(peaks_glued) > 0:
-                # 3. MAPOWANIE: Przeksztalcamy pozycje z powrotem na okno 0-255
+                # 3. MAPPING: map positions back onto the 0-255 window
                 peaks_mapped = peaks_glued % SEQ_LEN
                 
                 success_count += 1
                 
-                # Szukamy piku najblizej oczekiwanej wartosci
+                # take the peak closest to the expected position
                 closest_peak = peaks_mapped[np.argmin(np.abs(peaks_mapped - TARGET_PEAK))]
                 offsets.append(closest_peak)
             else:

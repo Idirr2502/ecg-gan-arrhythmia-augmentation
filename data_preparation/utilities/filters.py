@@ -28,12 +28,6 @@ def bandpass_filter(signal, fs, lowcut, highcut, order=3):
 
     return filtered_signal
 
-# wartości
-#fs = 360  # Przykładowa częstotliwość próbkowania (może być inna w Twoim przypadku)
-#lowcut = 0.1  # Dolna granica pasma
-#highcut = 40.0  # Górna granica pasma
-
-
 
 """
 Bandstop filter
@@ -61,13 +55,6 @@ def bandstop_filter(signal, fs, stop_band_low, stop_band_high, order=3):
 
     return filtered_signal
 
-# Przykładowe wartości
-#fs = 1000  # Przykładowa częstotliwość próbkowania (może być inna w Twoim przypadku)
-#stop_band_low = 49.0  # Dolna granica pasma do zablokowania
-#stop_band_high = 61.0  # Górna granica pasma do zablokowania
-
-# Zastosowanie filtru pasmowozaporowego
-#filtered_sig = bandstop_filter(sig[:, 0], fs, stop_band_low, stop_band_high)
 
 """
 Savgol filter
@@ -88,12 +75,6 @@ def savitzky_golay_filter(signal, window_length, polyorder):
 
     return filtered_signal
 
-# Przykładowe wartości
-#window_length = 15  # Długość okna filtru
-#polyorder = 2  # Rząd wielomianu
-
-# Zastosowanie filtru Savitzky'ego-Golaya
-#filtered_sig = savitzky_golay_filter(sig[:, 0], window_length, polyorder)
 
 """
 Adaptive filter LMS
@@ -110,46 +91,34 @@ def adaptive_filter(signal, mu=0.01, order=4):
     Returns:
     - filtered_signal: Filtered signal with the same shape as the input signal.
     """
-    # Inicjalizacja wag filtru adaptacyjnego
+    # Initialize the adaptive filter weights
     weights = np.zeros(order)
 
-    # Inicjalizacja bufora sygnału
+    # Initialize the input signal buffer
     buffer_signal = np.zeros(order)
 
-    # Inicjalizacja bufora sygnału wyjściowego
+    # Initialize the output signal buffer
     filtered_signal = np.zeros_like(signal)
 
-    # Zastosowanie filtru adaptacyjnego (LMS)
+    # Apply the adaptive filter (LMS)
     for i in range(len(signal)):
-        # Aktualizacja bufora sygnału
+        # Update the signal buffer
         buffer_signal[1:] = buffer_signal[:-1]
         buffer_signal[0] = signal[i]
 
-        # Wyjście filtru adaptacyjnego
+        # Adaptive filter output
         output = np.dot(weights, buffer_signal)
 
-        # Obliczenie błędu
+        # Compute the error
         error = signal[i] - output
 
-        # Aktualizacja wag filtru adaptacyjnego
+        # Update the adaptive filter weights
         weights = weights + mu * error * buffer_signal
 
-        # Zapisanie przefiltrowanego sygnału
+        # Store the filtered sample
         filtered_signal[i] = output
 
     return filtered_signal
-
-# Przykładowe wartości
-#mu = 0.01  # Współczynnik uczenia
-#order = 4  # Rząd filtru adaptacyjnego
-
-# Wczytanie sygnału EKG
-#file = 'nazwa_pliku'  # Zastąp nazwą pliku
-#_directory = 'katalog'
-#sig, _ = wfdb.rdsamp(join(_directory, file))
-
-# Zastosowanie filtru adaptacyjnego (LMS)
-#filtered_sig = adaptive_filter(sig[:, 0], mu, order)
 
 
 """
@@ -172,35 +141,13 @@ def firwin_filter(signal, cutoff_freq, sampling_rate, filter_type='lowpass', fil
     nyquist_freq = 0.5 * sampling_rate
     normalized_cutoff_freq = cutoff_freq / nyquist_freq
 
-    # Projektowanie FIR filter
+    # Design the FIR filter
     taps = firwin(filter_order, normalized_cutoff_freq, pass_zero=(filter_type == 'lowpass' or filter_type == 'bandpass'))
 
-    # Zastosowanie FIR filter do sygnału
+    # Apply the FIR filter to the signal
     filtered_signal = filtfilt(taps, 1.0, signal)
 
     return filtered_signal
-
-# Przykładowe wartości
-#cutoff_freq = 50.0  # Częstotliwość odcięcia w Hz
-#sampling_rate = 1000.0  # Przykładowa częstotliwość próbkowania w Hz
-
-# Wczytanie sygnału EKG
-#file = 'nazwa_pliku'  # Zastąp nazwą pliku
-#_directory = 'katalog'
-#sig, _ = wfdb.rdsamp(join(_directory, file))
-
-# Zastosowanie filtru FIR
-#filtered_sig = firwin_filter(sig[:, 0], cutoff_freq, sampling_rate, filter_type='lowpass')
-
-# Wykres przed i po filtracji
-#plt.figure(figsize=(10, 6))
-#plt.plot(sig[:, 0], label='Sygnał oryginalny')
-#plt.plot(filtered_sig, label='Sygnał po filtracji FIR')
-#plt.title('Filtracja FIR sygnału EKG')
-#plt.xlabel('Czas [próbki]')
-#plt.ylabel('Amplituda')
-#plt.legend()
-#plt.show()
 
 
 """
@@ -219,21 +166,3 @@ def apply_hanning_window(signal):
     window = hann(len(signal))
     windowed_signal = signal * window
     return windowed_signal
-
-# Przykładowe wartości
-#file = 'nazwa_pliku'  # Zastąp nazwą pliku
-#_directory = 'katalog'
-#sig, _ = wfdb.rdsamp(join(_directory, file))
-
-# Zastosowanie okna Hanninga
-#windowed_sig = apply_hanning_window(sig[:, 0])
-
-# Wykres przed i po zastosowaniu okna Hanninga
-#plt.figure(figsize=(10, 6))
-#plt.plot(sig[:, 0], label='Sygnał oryginalny')
-#plt.plot(windowed_sig, label='Sygnał po zastosowaniu okna Hanninga')
-#plt.title('Zastosowanie okna Hanninga do sygnału EKG')
-#plt.xlabel('Czas [próbki]')
-#plt.ylabel('Amplituda')
-#plt.legend()
-#plt.show()
