@@ -13,7 +13,7 @@ dependencies = [
     "scikit-learn==1.7.2",
     "fastdtw==0.3.4",
     "matplotlib>=3.8",
-    "pandas>=2.0",
+    "pandas>=2.0,<3",  # wfdb 4.3.0 is not compatible with pandas 3
     "tqdm>=4.66",
 ]
 
