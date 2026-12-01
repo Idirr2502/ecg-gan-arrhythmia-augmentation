@@ -8,8 +8,8 @@ Kod z mojej pracy magisterskiej: modele generatywne, które na żądanie tworzą
 
 - **Problem.** Klasyfikatory uderzeń serca dobrze uczą się częstych przypadków, a słabo rzadkich, bo rzadkie arytmie są rzadkie w danych. Prawdziwe zapisy EKG pacjentów trudno też zebrać i udostępnić. Czy model może *wygenerować* realistyczne uderzenia wybranego typu, aby wypełnić te luki?
 - **Co zbudowałem.** Potok danych na publicznej bazie MIT-BIH Arrhythmia Database i trzy architektury generatywne, sprawdzane po kolei: rekurencyjny TimeGAN, konwolucyjny WGAN-GP oraz, jako model końcowy, **warunkowy GAN, który na żądanie generuje dowolny z 8 typów uderzeń**.
-- **Wynik.** W klasie R (blok prawej odnogi pęczka Hisa) klasyfikator trenowany na danych rzeczywistych osiąga u nowych pacjentów **F1 = 0,07**, a trenowany **wyłącznie na syntetycznych uderzeniach** **F1 = 0,85 (precyzja 0,99)**. Bazowy model warunkowy uzyskał w tej klasie **0,00**, bo ignorował żądany typ. We wszystkich 8 klasach dodanie syntetycznych uderzeń do rzeczywistych danych treningowych podnosi macro F1 z **0,369 do 0,435** (pojedynczy przebieg; zob. Ograniczenia).
-- **Równie ważne: ograniczenia.** Zysk znika na grubszym poziomie 5 klas, a część zysku na 8 klasach może wynikać z wyrównania liczności rzadkich klas, a nie z jakości modelu warunkowego. Wszystkie liczby pochodzą z pojedynczych przebiegów. Jedna klasa (L) zawodzi w każdym modelu, także w trenowanym na danych rzeczywistych. W teście dwupróbkowym na bezwarunkowym WGAN-GP (tylko uderzenia prawidłowe) głęboki klasyfikator odróżniał uderzenia syntetyczne od rzeczywistych z dokładnością około 99 %; końcowego modelu warunkowego nie testowano w ten sposób. Kolejne sekcje wyjaśniają to wszystko.
+- **Wynik.** W klasie R (blok prawej odnogi pęczka Hisa) klasyfikator trenowany na danych rzeczywistych osiąga u nowych pacjentów **F1 = 0,07**, a trenowany **wyłącznie na syntetycznych uderzeniach** **F1 = 0,85 (precyzja 0,99)** (najlepsze z trzech ustawień, wybrane na pacjentach testowych; zob. Ograniczenia). Bazowy model warunkowy uzyskał w tej klasie **0,00**, bo ignorował żądany typ. We wszystkich 8 klasach dodanie syntetycznych uderzeń do rzeczywistych danych treningowych podnosi macro F1 z **0,369 do 0,435** (pojedynczy przebieg; zob. Ograniczenia).
+- **Równie ważne: ograniczenia.** Zysk znika na grubszym poziomie 5 klas. Zysk Hybrid na 8 klasach nie jest spójny między generatorami (V6 i V7 zyskują, warianty z wagą pomocniczego klasyfikatora 0 i 2 nie), więc nie można go przypisać jakości warunkowania, a przy pojedynczych przebiegach jego źródło jest niepewne; najwyraźniejszym efektem warunkowania jest klasa R. Wszystkie liczby pochodzą z pojedynczych przebiegów. Jedna klasa (L) zawodzi w każdym modelu, także w trenowanym na danych rzeczywistych. W teście dwupróbkowym na bezwarunkowym WGAN-GP (tylko uderzenia prawidłowe) głęboki klasyfikator odróżniał uderzenia syntetyczne od rzeczywistych z dokładnością około 99 %; końcowego modelu warunkowego nie testowano w ten sposób. Kolejne sekcje wyjaśniają to wszystko.
 
 ## Dlaczego to ważne
 
@@ -27,7 +27,7 @@ Trudność nie polega na *wygenerowaniu* czegoś, co wygląda jak EKG, tylko na 
 - **WGAN-GP**: odmiana GAN-a ze stabilniejszym sygnałem uczącym (odległość Wassersteina z karą za gradient, *gradient penalty*).
 - **Warunkowy GAN (cGAN)**: GAN, który razem z losowym szumem dostaje etykietę („zrób uderzenie klasy R”).
 - **TSTR / TRTR / Hybrid**: trzy sposoby trenowania tego samego klasyfikatora, zawsze **testowanego na danych rzeczywistych innych pacjentów**. TSTR = trening tylko na uderzeniach syntetycznych, TRTR = trening tylko na uderzeniach rzeczywistych (punkt odniesienia), Hybrid = trening na rzeczywistych + syntetycznych.
-- **Podział międzypacjentowy (inter-patient split)**: uderzenia treningowe i testowe pochodzą z różnych zapisów (pacjentów), zgodnie ze standardowym protokołem inter-patient dla MIT-BIH. Jest trudniejszy niż podział losowy, ale to uczciwy test uogólniania na nowych pacjentów.
+- **Podział międzypacjentowy (inter-patient split)**: podział według zapisów: uderzenia treningowe i testowe pochodzą z różnych zapisów (pacjentów), z jednym wyjątkiem opisanym w pracy (reguła hybrydowa): zapis 102 należy do zapisów treningowych, ale jego 56 uderzeń klasy f trafia do zbioru testowego. Jest trudniejszy niż podział losowy, ale to uczciwy test uogólniania na nowych pacjentów.
 - **Macro F1**: miara F1 uśredniona po klasach z równą wagą, więc rzadkie klasy liczą się tak samo jak częste.
 - **Zbalansowana dokładność (balanced accuracy)**: czułość (recall) uśredniona po klasach. **Kappa Cohena (κ)**: zgodność predykcji z prawdziwymi etykietami, skorygowana o zgodność oczekiwaną przypadkowo.
 
@@ -48,11 +48,11 @@ Kod to **oryginalny kod badawczy**, pozostawiony w takiej postaci, w jakiej pows
 ```mermaid
 flowchart LR
     A["MIT-BIH<br/>48 zapisów, 2 odprowadzenia, 360 Hz"] --> B["Filtracja<br/>pasmowoprzepustowa 1,2–120 Hz<br/>pasmowozaporowa 49–61 Hz"]
-    B --> C["Wycinanie uderzeń<br/>256 próbek ~0,71 s<br/>wycentrowane na załamku R<br/>+ cechy rytmu R-R"]
-    C --> D["Podział międzypacjentowy<br/>24 zapisy treningowe / 22 testowe<br/>(z 48, 2 nieużyte)"]
+    B --> C["Wycinanie uderzeń<br/>256 próbek ~0,71 s<br/>wycentrowane na załamku R<br/>(100 próbek przed, 156 po)<br/>+ cechy rytmu R-R"]
+    C --> D["Podział międzypacjentowy<br/>24 zapisy treningowe / 22 testowe<br/>(z 48, 2 nieużyte)<br/>uderzenia klasy f z zapisu 102 → test"]
     D --> E["Zbiór treningowy<br/>N i paced ograniczone do 5000<br/>rzadkie A/F/f powielone 3–5x<br/>(małe przesunięcia, ±5 % amplitudy)<br/>28 094 uderzenia"]
     D --> F["Zbiór testowy<br/>nietknięty, tylko rzeczywiste<br/>48 877 uderzeń"]
-    E --> G["Model generatywny<br/>TimeGAN / WGAN-GP / cGAN V7"]
+    E --> G["Model generatywny<br/>cGAN V7"]
     G --> H["Syntetyczne uderzenia<br/>5000 na klasę"]
     H --> I["Klasyfikator: TSTR / Hybrid"]
     E --> J["Klasyfikator: TRTR"]
@@ -60,6 +60,8 @@ flowchart LR
     J --> K
     F --> K
 ```
+
+Ta ścieżka (zbiór treningowy → model → syntetyczne uderzenia → TSTR) dotyczy modelu warunkowego. TimeGAN i WGAN-GP trenowano na osobnym zbiorze uderzeń prawidłowych ze wszystkich 48 zapisów (`data_preparation/dataset_new.py`), bez podziału na zbiór treningowy i testowy.
 
 8 klas uderzeń odpowiada adnotacjom MIT-BIH: **N** prawidłowe, **L** blok lewej / **R** blok prawej odnogi pęczka Hisa, **A** przedwczesne przedsionkowe, **V** przedwczesne komorowe, **F** zsumowane komorowe z prawidłowym, **/** ze stymulatora (paced), **f** zsumowane stymulowane z prawidłowym. Wyniki podaję też dla 5 standardowych grup AAMI (N, S, V, F, Q).
 
@@ -83,13 +85,13 @@ Mapa wersji: V1–V5 = bezwarunkowy WGAN-GP (tylko uderzenia prawidłowe), V6 = 
 
 **Wynik.** Między 2025-12-31 a 2026-04-28 wykonałem **31 przebiegów treningowych w 13 konfiguracjach**. Model wytwarzał zaszumione sygnały przypominające EKG, ale nie odtwarzał ich przy ponownym treningu, a po około 32 000 iteracji zawsze zapadał się w prostokątne oscylacje.
 
-**Decyzja.** Zamknąłem tę ścieżkę. Skrócenie okna z 2048 do 256 próbek usunęło tę samą zaletę, która uzasadniała model rekurencyjny (pamięć długiego zasięgu), a opublikowane ewaluacje TimeGAN-a na sygnałach fizjologicznych opisują ten sam problem. *W gicie:* na niezmienionej oryginalnej implementacji `timegan/` pokazuje **dwie przykładowe iteracje** mojej adaptacji, które mogę udostępnić: najwcześniejszą zachowaną (2048 próbek, jeden kanał) i końcową. To nie jest pełna historia zmian. Pomiędzy nimi powstało wiele kolejnych wersji (wspomniane 13 konfiguracji), które nigdy nie trafiły do systemu kontroli wersji. Opisuje je praca, a nazwy przebiegów przetrwały w logach klastra.
+**Decyzja.** Zamknąłem tę ścieżkę. Skrócenie okna z 2048 do 256 próbek usunęło tę samą zaletę, która uzasadniała model rekurencyjny (pamięć długiego zasięgu), a opublikowane ewaluacje TimeGAN-a na sygnałach fizjologicznych opisują ten sam problem. *W gicie:* na niezmienionej oryginalnej implementacji `timegan/` pokazuje **dwie przykładowe iteracje** mojej adaptacji, które wciąż mogę udostępnić: najwcześniejszą zachowaną (2048 próbek, jeden kanał) i końcową. To nie jest pełna historia zmian. Pomiędzy nimi powstało wiele kolejnych wersji (wspomniane 13 konfiguracji), które nigdy nie trafiły do systemu kontroli wersji. Opisuje je praca, a nazwy przebiegów przetrwały w logach klastra.
 
 ### 2. Konwolucyjny WGAN-GP: właściwy kształt, ale „odcisk palca”
 
 **Nowa hipoteza.** Uderzenie o długości 256 próbek to nie tyle sekwencja, ile **wzorzec przestrzenny**: ostry zespół QRS na płaskim tle. Konwolucje naturalnie radzą sobie z takimi wzorcami. Generator zwiększa rozdzielczość długimi jądrami (15 próbek), a krytyk patrzy na sygnał w trzech skalach naraz (jądra 5, 9, 15).
 
-**Wynik na uderzeniach prawidłowych.** Morfologia się zgadza. NeuroKit2, standardowa biblioteka do analizy EKG, znajduje charakterystyczne załamki w uderzeniach syntetycznych równie często jak w rzeczywistych:
+**Wynik na uderzeniach prawidłowych.** Morfologia się zgadza. NeuroKit2, standardowa biblioteka do analizy EKG, znajduje charakterystyczne załamki w uderzeniach syntetycznych z podobną lub wyższą częstością niż w rzeczywistych:
 
 | Załamek | R | P | Q | S | T |
 |---|---|---|---|---|---|
@@ -126,7 +128,7 @@ Bazowa wersja V2 miała już straty widmową i krawędzi segmentu (boundary). V3
 Generator zwraca też 3-liczbowy wektor rytmu (odstępy R-R: poprzedni, następny, lokalna mediana) należący do uderzenia. Krytyk dostaje zarówno uderzenie, jak i jego wektor rytmu, i sprawdza też, czy pasują do żądanej etykiety (projection discriminator).
 
 <p align="center"><img src="figures/cgan_v7/samples_e150.png" width="70%" alt="Syntetyczne uderzenia wszystkich 8 klas wygenerowane przez model końcowy"></p>
-<p align="center"><em>Syntetyczne uderzenia z modelu końcowego, po trzy na klasę (wiersze: N, L, R, A, V, F, /, f; niebieski: kanał 1 (MLII), pomarańczowy: kanał 2 (drugie odprowadzenie, V1 w większości zapisów)).</em></p>
+<p align="center"><em>Syntetyczne uderzenia z modelu końcowego, po trzy na klasę (wiersze: N, L, R, A, V, F, /, f; niebieski: kanał 1 (MLII w większości zapisów), pomarańczowy: kanał 2 (drugie odprowadzenie, V1 w większości zapisów)).</em></p>
 
 ### 4. Ablacja: FiLM a waga pomocniczego klasyfikatora
 
@@ -134,27 +136,27 @@ Moja hipoteza zakładała, że większość pracy wykona pomocniczy klasyfikator
 
 | Konfiguracja | Klasa R: precyzja / czułość / F1 (TSTR) | Macro F1, 8 klas (TSTR) | Stosunek TSTR / TRTR |
 |---|---|---|---|
-| V6 bazowy | – / – / 0,000 | 0,286 | 0,77 |
+| V6 bazowy | 0,000 / 0,000 / 0,000 | 0,286 | 0,77 |
 | V7, pomocniczy klasyfikator wyłączony (tylko FiLM) | 0,356 / 0,767 / 0,486 | 0,390 | 1,13 |
 | **V7, waga pomocniczego klasyfikatora 1 (końcowy)** | **0,989 / 0,745 / 0,850** | **0,445** | **1,20** |
 | V7, waga pomocniczego klasyfikatora 2 | 0,819 / 0,231 / 0,360 | 0,358 | 0,98 |
 
-Kreski przy V6 oznaczają, że klasa R nie została ani razu przewidziana, więc precyzja i czułość są nieokreślone. Ostatnia kolumna to macro F1 treningu tylko na danych syntetycznych (TSTR) podzielone przez macro F1 treningu tylko na rzeczywistych (TRTR); każdy wiersz ma własny punkt odniesienia na danych rzeczywistych.
+V6: nie rozpoznał żadnego z 1650 rzeczywistych testowych uderzeń klasy R (wszystkie 7 uderzeń, które przewidział jako R, było błędnych). Ostatnia kolumna to macro F1 treningu tylko na danych syntetycznych (TSTR) podzielone przez macro F1 treningu tylko na rzeczywistych (TRTR); każdy wiersz ma własny punkt odniesienia na danych rzeczywistych.
 
 - **Sam FiLM** przywrócił klasę R z 0 do 0,49. Kluczową poprawką było doprowadzenie etykiety do każdego poziomu rozdzielczości.
 - **Waga pomocniczego klasyfikatora.** Bez pomocniczego klasyfikatora (tylko FiLM) czułość w klasie R jest wysoka (0,767), ale precyzja niska (0,356). Umiarkowana waga (1) podnosi precyzję do 0,989, zachowując czułość 0,745 (najlepsze F1, 0,850). Waga 2 obniża zarówno precyzję (0,819), jak i czułość (0,231): zbyt silny nacisk na rozpoznawalność klasy zaburza generowanie. Zależność jest niemonotoniczna, z optimum przy wadze 1 (o tym, jak wybrano tę wagę, zob. Ograniczenia).
 
 ### 5. Klasa L: granica danych, nie modelu
 
-Klasa L (blok lewej odnogi pęczka Hisa) pozostała w okolicy F1 = 0, ale tak samo klasyfikator trenowany na danych **rzeczywistych** (TRTR F1 = 0,00). Wyjaśniają to dane: uderzenia L w treningu pochodzą od dwóch pacjentów (zapisy 109, 207), a w teście od dwóch innych (111, 214). Morfologia L jest bardzo indywidualna, więc to, czego model nauczy się od dwóch osób, nie przenosi się na dwie inne: klasyfikator trenowany na rzeczywistych uderzeniach L od dwóch osób oznacza 66 % uderzeń L pozostałych dwóch osób jako prawidłowe (macierz pomyłek TRTR). Klasa R również ma całkowicie rozłącznych pacjentów, a mimo to działa, bo jej kształt jest spójny między ludźmi. Wniosek: ograniczeniem jest tu międzypacjentowa zmienność klasy, a nie generator. Losowy podział (wewnątrzpacjentowy, intra-patient) najprawdopodobniej by to ukrył.
+Klasa L (blok lewej odnogi pęczka Hisa) pozostała w okolicy F1 = 0, ale tak samo klasyfikator trenowany na danych **rzeczywistych** (TRTR F1 = 0,00). Wyjaśniają to dane: uderzenia L w treningu pochodzą od dwóch pacjentów (zapisy 109, 207), a w teście od dwóch innych (111, 214). Morfologia L jest bardzo indywidualna, więc to, czego model nauczy się od dwóch osób, nie przenosi się na dwie inne: klasyfikator trenowany na rzeczywistych uderzeniach L od dwóch osób oznacza 66 % uderzeń L pozostałych dwóch osób jako prawidłowe (macierz pomyłek TRTR). Klasa R również ma całkowicie rozłącznych pacjentów, a mimo to działa, bo jej kształt jest spójny między ludźmi. Wniosek: ograniczeniem jest tu międzypacjentowa zmienność klasy, a nie generator. Losowy podział (wewnątrzpacjentowy, intra-patient) prawdopodobnie by to ukrył.
 
 ## Wyniki modelu końcowego (V7)
 
-Zawsze testowane na 48 877 rzeczywistych uderzeniach z 22 zapisów testowych, których modele nigdy nie widziały.
+Zawsze testowane na 48 877 rzeczywistych uderzeniach, których modele nigdy nie widziały: uderzeniach z 22 zapisów testowych oraz uderzeniach klasy f z treningowego zapisu 102 (reguła hybrydowa z pracy, 56 uderzeń).
 
 **Na co patrzeć najpierw:** macro F1 (rzadkie klasy liczą się tak samo jak częste) i wiersze **Hybrid vs TRTR**.
 
-**Jak czytać TSTR vs TRTR.** Macro F1 dla TSTR jest wyższe niż dla TRTR (0,445 vs 0,369), ale to **nie** znaczy, że dane syntetyczne są „lepsze” od rzeczywistych. Oba zbiory treningowe różnią się zbalansowaniem: zbiór syntetyczny ma dokładnie 5000 uderzeń na klasę, a rzeczywisty zbiór treningowy jest przycięty i tylko umiarkowanie niezbalansowany (N i paced po 5000 = 17,8 %, najmniejsza klasa f 1998 = 7,1 %; TRTR trenowany jest z wagami klas). Uczciwszym dowodem użyteczności jest **Hybrid vs TRTR** na tych samych danych rzeczywistych, co obowiązuje na poziomie 8 klas: dokładność rośnie z 0,712 do 0,734, a macro F1 z 0,369 do 0,435. Dla 5 grup AAMI zbiór hybrydowy jest zbudowany inaczej (zob. Ograniczenia).
+**Jak czytać TSTR vs TRTR.** Macro F1 dla TSTR jest wyższe niż dla TRTR (0,445 vs 0,369), ale to **nie** znaczy, że dane syntetyczne są „lepsze” od rzeczywistych. Oba zbiory treningowe różnią się zbalansowaniem: zbiór syntetyczny ma dokładnie 5000 uderzeń na klasę, a w rzeczywistym liczności wynoszą od 5000 uderzeń (N i paced, po przycięciu; po 17,8 %) do 1998 (f; 7,1 %). Uczciwszym dowodem użyteczności jest **Hybrid vs TRTR** na tych samych danych rzeczywistych, co obowiązuje na poziomie 8 klas: dokładność rośnie z 0,712 do 0,734, a macro F1 z 0,369 do 0,435. Dla 5 grup AAMI zbiór hybrydowy jest zbudowany inaczej (zob. Ograniczenia).
 
 | Szczegółowość | Scenariusz | Dokładność | Zbalans. dokł. | κ Cohena | Macro F1 | Ważone F1 |
 |---|---|---|---|---|---|---|
@@ -171,12 +173,12 @@ Pogrubienie = najlepsza wartość w kolumnie w obrębie danego poziomu szczegó�
 
 Dla skali: macro F1 w okolicy 0,4 to w liczbach bezwzględnych mało. Cztery z ośmiu klas (L, A, F, f) pozostają poniżej 0,2 F1 w każdym scenariuszu, więc średnie zależą od kilku klas.
 
-Odległości statystyczne (MMD², Fréchet, DTW) mierzą, jak blisko syntetyczne uderzenia są uderzeń treningowych. Nie przewidują użyteczności: klasa A jest najbliżej ze wszystkich klas, a mimo to klasyfikator trenowany na niej słabo radzi sobie u nowych pacjentów. Wartości dla każdej klasy są w [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv).
+Odległości statystyczne (MMD², Fréchet, DTW) mierzą, jak bliskie są uderzenia syntetyczne uderzeniom treningowym. Nie przewidują użyteczności: klasa A jest najbliżej ze wszystkich klas według MMD², a mimo to klasyfikator trenowany na niej słabo radzi sobie u nowych pacjentów. Wartości dla każdej klasy są w [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv).
 
 ## Ograniczenia (wprost)
 
 - **Zysk zależy od szczegółowości.** Na 8 klasach model hybrydowy wygrywa z treningiem tylko na danych rzeczywistych. Na 5 grupach AAMI nie (macro F1 0,514 vs 0,526). W tym scenariuszu zbiór hybrydowy nie dostał syntetycznych uderzeń dla grup N i Q i jest ograniczony do 5000 na grupę (25 000 uderzeń wobec 28 094 rzeczywistych uderzeń w TRTR), więc nie jest trenowany na tych samych danych rzeczywistych.
-- **Zysk Hybrid nie jest specyficzny dla V7.** Bazowy V6 też poprawia swój TRTR (macro F1 0,447 vs 0,373), a warianty V7 z wagą pomocniczego klasyfikatora 0 i 2 są poniżej swojego TRTR (0,339 vs 0,346 oraz 0,326 vs 0,365). Zysk może w dużej mierze wynikać z wyrównania liczności rzadkich klas, a nie z jakości warunkowania. Najwyraźniejszym efektem warunkowania jest wynik w klasie R (sekcja 4).
+- **Zysk Hybrid nie jest spójny między generatorami.** Podobnie jak końcowy V7 (macro F1 0,435 vs 0,369), bazowy V6 poprawia swój TRTR (0,447 vs 0,373), a warianty V7 z wagą pomocniczego klasyfikatora 0 i 2 nie dają zysku względem swojego TRTR (0,339 vs 0,346 oraz 0,326 vs 0,365). Dlatego zysku Hybrid nie można przypisać jakości warunkowania, a przy pojedynczych przebiegach jego źródło jest niepewne. Najwyraźniejszym efektem warunkowania jest wynik w klasie R (sekcja 4).
 - **Wszystkie liczby pochodzą z pojedynczych przebiegów.** TRTR trenowany ponownie na identycznych danych rzeczywistych waha się od 0,346 do 0,373 macro F1, więc różnice rzędu 0,02 mieszczą się w szumie między przebiegami. Stosunek TSTR/TRTR w tabeli ablacji dzieli przez własny TRTR każdego wiersza.
 - **Konfigurację końcową wybrano na pacjentach testowych.** Wagę pomocniczego klasyfikatora 1 wybrałem po zobaczeniu wyników wagi 2 na pacjentach testowych (nie było osobnego zbioru walidacyjnego z wydzielonymi pacjentami), więc F1 0,85 w klasie R to optymistyczna estymacja, najlepsza z trzech.
 - **Wykrywalność zmierzono tylko dla modelu bezwarunkowego.** Dwupróbkowy test CNN (dokładność około 99 %) przeprowadzono na bezwarunkowym WGAN-GP (wersje V2–V5, uderzenia prawidłowe). Końcowego modelu warunkowego V7 nie testowano w ten sposób. Syntetyczne uderzenia należy traktować jako uzupełnienie danych rzeczywistych, a nie ich zamiennik.
@@ -225,7 +227,7 @@ Niektóre skrypty zawierają obejście problemu CUDA (`ptxas`) na uczelnianym kl
 
 ## Technologie i moc obliczeniowa
 
-Python, TensorFlow 2.16 / Keras, WFDB, SciPy, NeuroKit2, scikit-learn, fastdtw. Trening odbywał się na węźle uczelnianego klastra (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). Modele konwolucyjne trenowały się około 1 godziny na wariant (150 epok). TimeGAN potrzebował 8,5–12,8 godziny na przebieg.
+Python, TensorFlow 2.16 / Keras, WFDB, SciPy, NeuroKit2, scikit-learn, fastdtw. Trening odbywał się na węźle uczelnianego klastra (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). Modele konwolucyjne trenowały się około 1 godziny na wariant (150 epok w przypadku warunkowego GAN-a). TimeGAN potrzebował 8,5–12,8 godziny na przebieg.
 
 ## O projekcie
 

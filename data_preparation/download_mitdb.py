@@ -1,5 +1,5 @@
 """
-Download the MIT-BIH Arrhythmia Database (48 records, ~100 MB) from PhysioNet
+Download the MIT-BIH Arrhythmia Database (48 records, ~90 MB) from PhysioNet
 and create the directory layout expected by the other scripts.
 
 Run from the repository root:

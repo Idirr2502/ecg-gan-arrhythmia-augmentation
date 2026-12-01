@@ -5,8 +5,9 @@ Conditional WGAN-GP - final model V7 ("tuned"): signal (256x2) + R-R vector (3).
 V7 = the V6 (VECT) conditional model below + the "V7" block in the configuration:
 FiLM conditioning in every generator block, an auxiliary classifier head in the
 critic (AC-GAN) and transitional conditioning (warm-up of the conditioning weight).
-The lambda_ac ablation from the thesis was run by changing AC_LAMBDA_C / AC_LAMBDA_G
-(0.0 / 1.0 / 2.0) in this file.
+The thesis lambda_ac corresponds to the generator-side weight AC_LAMBDA_G (2.0 in
+the earlier V7 run, 1.0 in this tuned version). The lambda_ac = 0 and 2 runs were
+separate training runs; their exact settings are not preserved in this repository.
 
 V6 (VECT) fixes with respect to the previous version:
   1. R-R normalized with z-score when loading (statistics from rr_stats.npz).

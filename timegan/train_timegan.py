@@ -1,7 +1,7 @@
 """
 Training entry point for the adapted TimeGAN (Experiment A) on normal ECG beats.
 
-Input: 256-sample, two-channel (MLII, V5) segments centred on the R peak,
+Input: 256-sample, two-channel (MLII + second lead) segments centred on the R peak,
 built by data_preparation/dataset_new.py. Run from the repository root:
     uv run python timegan/train_timegan.py
 

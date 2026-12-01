@@ -59,7 +59,7 @@ AAMI_MAPPING = {
     '/': 'Q', 'f': 'Q',
 }
 
-# Inter-patient split: no record (patient) appears in both sets
+# Inter-patient split by record (except the hybrid rule for record 102 below)
 TRAIN_RECORDS = ["101", "102", "104", "106", "107", "108", "109", "112", "115",
                  "116", "118", "119", "122", "201", "203", "205", "207", "208",
                  "209", "212", "215", "220", "223", "230"]
