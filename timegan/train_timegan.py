@@ -1,87 +1,79 @@
 import numpy as np
 import tensorflow as tf
 import matplotlib.pyplot as plt
+import os, datetime, time
 
-from dataset import parse_example, SEGMENT_LEN, NUM_CHANNELS
+os.environ['TF_XLA_FLAGS'] = '--tf_xla_enable_xla_devices=false'
+os.environ['CUDA_CACHE_DISABLE'] = '1'  
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 from TimeGAN_tensorflow2.hider.timegan.timegan import train_timegan as tg_train
 
+SEQ_LEN = 256          
+NUM_CHANNELS = 2       
+DATASET_FILE = "ekg_centered_256_N_only.tfrecord" 
+
+CHECKPOINT_PATH = None 
+
+def parse_example_local(example_proto):
+    feature_description = {'signal': tf.io.FixedLenFeature([SEQ_LEN * NUM_CHANNELS], dtype=tf.float32)}
+    example = tf.io.parse_single_example(example_proto, feature_description)
+    return tf.reshape(example['signal'], [SEQ_LEN, NUM_CHANNELS])
 
 def load_dataset(tfrecord_path):
-    """Load ECG segments as (2048, 1) sequences."""
+    print(f"[INFO] Loading dataset from: {tfrecord_path}")
+    if not os.path.exists(tfrecord_path):
+        raise FileNotFoundError(f"File not found: {tfrecord_path}")
 
     raw_dataset = tf.data.TFRecordDataset(tfrecord_path)
-    ds = raw_dataset.map(parse_example)
-
-    sequences = []
-    lengths = []
-
-    for seg in ds:
-        arr = seg.numpy()[:, :1]      # <<< TYLKO 1 KANAŁ
-        sequences.append(arr)
-        lengths.append([SEGMENT_LEN])  # [2048]
-
-    print("[INFO] Loaded segments:", len(sequences))
-    print("[INFO] Shape of 1st seq:", sequences[0].shape)
-
-    return sequences, lengths
-
+    ds = raw_dataset.map(parse_example_local)
+    sequences = [seg.numpy() for seg in ds]
+    print(f"[INFO] Loaded segments: {len(sequences)}")
+    return sequences, None
 
 def run_timegan(tfrecord_path):
+    ori_data, _ = load_dataset(tfrecord_path)
 
-    # 1. Load ECG
-    ori_data, ori_time = load_dataset(tfrecord_path)
-
-    # 2. Args for TimeGAN
     class Args:
-        # --- model ---
-        module_name = 'lstm'     # ignorowane, ale OK
-        hidden_dim = 64
-        z_dim = 64
-        feature_dim = 1
-        max_seq_len = SEGMENT_LEN  # 2048
+        module_name = 'gru'      
+        hidden_dim = 256         
+        z_dim = 128            
+        feature_dim = NUM_CHANNELS 
+        max_seq_len = SEQ_LEN  
+        batch_size = 256         
+        
+        embedding_iterations = 8000
+        supervised_iterations = 10000
+        
+        joint_iterations = 50000 
+        
+        stage1_iterations = 25000     
+        generator_warmup_steps = 5000 
 
-        # --- training ---
-        batch_size = 32
-        embedding_iterations = 800
-        supervised_iterations = 250
-        joint_iterations = 1200
-
-        # --- misc ---
-        eta = 0.1
+        eta = 10.0               
         gen_type = 'gan'
         optimizer = 'adam'
         epsilon = 1e-8
-
-        # --- unused / legacy ---
-        num_layers = 2
-        dp_lr = 0.15
-        use_dpsgd = False
-
-        exp_name = "timegan_ecg_convlstm"
+        exp_name = "timegan_ecg_FULL_FIX"
 
     args = Args()
+    print(f"[INFO] Running TimeGAN for ECG (Len={args.max_seq_len})...")
 
-    print("[INFO] Running TimeGAN-ConvLSTM for ECG...")
-    generated_data, log_dir = tg_train(ori_data, ori_time, args)
+    current_starting_phase = 'joint' if CHECKPOINT_PATH else 'embedding'
+    current_load_path = CHECKPOINT_PATH
 
-    print("[INFO] Generated samples:", len(generated_data))
-    print("[INFO] Generated shape:", generated_data[0].shape)
-
-    # --- Plot generated ECGs ---
-    n = min(5, len(generated_data))
-    plt.figure(figsize=(12, 2 * n))
-
-    for i in range(n):
-        plt.subplot(n, 1, i + 1)
-        plt.plot(generated_data[i].squeeze())
-        plt.title(f"Generated ECG #{i + 1}")
-        plt.tight_layout()
-
-    plt.show()
+    generated_data, log_dir = tg_train(
+        ori_data, 
+        None, 
+        args, 
+        starting_phase=current_starting_phase, 
+        load_path=current_load_path
+    )
 
     return log_dir
 
-
 if __name__ == "__main__":
-    run_timegan("ekg_segments_2channel.tfrecord")
+    if not os.path.exists(DATASET_FILE):
+        print(f"ERROR: File {DATASET_FILE} not found.")
+    else:
+        run_timegan(DATASET_FILE)

@@ -1,14 +1,14 @@
 import tensorflow as tf
 import numpy as np
+import random
+import matplotlib.pyplot as plt
 from .modules.embedder import Embedder
 from .modules.recovery import Recovery
 from .modules.generator import Generator
 from .modules.supervisor import Supervisor
 from .modules.discriminator import Discriminator
-from .modules.model_utils import extract_time, random_generator, batch_generator, MinMaxScaler, save_dict_to_json
-import logging, os , datetime, time
-#logging.disable(logging.WARNING) 
-
+from .modules.model_utils import extract_time, random_generator, batch_generator, save_dict_to_json
+import logging, os, datetime, time
 
 class TimeGAN(tf.keras.Model):
     def __init__(self, args):
@@ -20,52 +20,48 @@ class TimeGAN(tf.keras.Model):
         self.discriminator = Discriminator(args)
         self.mse = tf.keras.losses.MeanSquaredError()
 
-    # E0_solver
     def recovery_forward(self, X, optimizer):
-        # initial_hidden = self.embedder.initialize_hidden_state()
         with tf.GradientTape() as tape:
             H = self.embedder(X, training=True)
             X_tilde = self.recovery(H, training=True)
             E_loss_T0 = self.mse(X, X_tilde)
             E_loss0 = 10 * tf.math.sqrt(E_loss_T0)
-        
+
         var_list = self.embedder.trainable_weights + self.recovery.trainable_weights
         grads = tape.gradient(E_loss0, var_list)
+        grads, _ = tf.clip_by_global_norm(grads, 5.0)
         optimizer.apply_gradients(zip(grads, var_list))
-
         return E_loss_T0
 
-    # GS_solver
     def supervisor_forward(self, X, Z, optimizer):
         with tf.GradientTape() as tape:
             H = self.embedder(X, training=True)
-            #H_hat = self.generator(Z, training=True)
             H_hat_supervise = self.supervisor(H, training=True)
             G_loss_S = self.mse(H[:, 1:, :], H_hat_supervise[:, :-1, :])
-        
+
         var_list = self.supervisor.trainable_weights
         grads = tape.gradient(G_loss_S, var_list)
+        grads, _ = tf.clip_by_global_norm(grads, 5.0)
         optimizer.apply_gradients(zip(grads, var_list))
-
         return G_loss_S
 
-    # G_solver
-    def generator_forward(self, X, Z, optimizer=None, gamma=1):
+    def generator_forward(self, X, Z, optimizer=None, gamma=1, v_weight=5.0, s_weight=100.0):
         with tf.GradientTape() as tape:
             H = self.embedder(X)
             E_hat = self.generator(Z, training=True)
 
-            # Supervisor & Recovery
             H_hat_supervise = self.supervisor(H, training=True)
             H_hat = self.supervisor(E_hat, training=True)
             X_hat = self.recovery(H_hat)
 
-            # Discriminator
-            Y_fake = self.discriminator(H_hat)
-            Y_real = self.discriminator(H)
-            Y_fake_e = self.discriminator(E_hat)
+            H_noisy = H + tf.random.normal(tf.shape(H), stddev=0.05)
+            H_hat_noisy = H_hat + tf.random.normal(tf.shape(H_hat), stddev=0.05)
+            E_hat_noisy = E_hat + tf.random.normal(tf.shape(E_hat), stddev=0.05)
 
-            # Generator loss
+            Y_fake = self.discriminator(H_hat_noisy)
+            Y_real = self.discriminator(H_noisy)
+            Y_fake_e = self.discriminator(E_hat_noisy)
+
             G_loss_U = tf.math.reduce_mean(
                 tf.keras.losses.binary_crossentropy(tf.ones_like(Y_fake), Y_fake, from_logits=True)
             )
@@ -75,46 +71,42 @@ class TimeGAN(tf.keras.Model):
             G_loss_S = tf.math.reduce_mean(
                 tf.keras.losses.mean_squared_error(H[:, 1:, :], H_hat_supervise[:, :-1, :])
             )
-            '''
-            # Difference in "variance" between X_hat and X
+
             G_loss_V1 = tf.math.reduce_mean(tf.math.abs(tf.math.sqrt(tf.nn.moments(X_hat, [0])[1] + 1e-6)
-                                            - tf.math.sqrt(tf.nn.moments(X, [0])[1] + 1e-6)))
-            # Difference in "mean" between X_hat and X
+                                                        - tf.math.sqrt(tf.nn.moments(X, [0])[1] + 1e-6)))
             G_loss_V2 = tf.math.reduce_mean(tf.math.abs((tf.nn.moments(X_hat, [0])[0])
-                                            - (tf.nn.moments(X, [0])[0])))
+                                                        - (tf.nn.moments(X, [0])[0])))
+            
             G_loss_V = G_loss_V1 + G_loss_V2
-            '''
-            G_loss_V = tf.constant(0.0)
-            #G_loss_V = tf.math.add(G_loss_V1, G_loss_V2)
-            ## Sum of all G_losses
-            G_loss = G_loss_U + gamma * G_loss_U_e + 100 * tf.math.sqrt(G_loss_S) + 100 * G_loss_V
+            
+            G_loss = 1.0 * G_loss_U + gamma * G_loss_U_e + s_weight * tf.math.sqrt(G_loss_S) + v_weight * G_loss_V
 
         GS_var_list = self.generator.trainable_weights + self.supervisor.trainable_weights
         GS_grads = tape.gradient(G_loss, GS_var_list)
+        GS_grads, _ = tf.clip_by_global_norm(GS_grads, 5.0)
         optimizer.apply_gradients(zip(GS_grads, GS_var_list))
-        
+
         return G_loss_U, G_loss_S, G_loss_V
 
-    # D_solver
     def discriminator_forward(self, X, Z, optimizer=None, gamma=1, train_D=False):
         if train_D:
             with tf.GradientTape() as tape:
                 H = self.embedder(X)
                 E_hat = self.generator(Z)
 
-                # Supervisor & Recovery
                 H_hat_supervise = self.supervisor(H)
                 H_hat = self.supervisor(E_hat)
-                X_hat = self.recovery(H_hat)
+                
+                H_noisy = H + tf.random.normal(tf.shape(H), stddev=0.05)
+                H_hat_noisy = H_hat + tf.random.normal(tf.shape(H_hat), stddev=0.05)
+                E_hat_noisy = E_hat + tf.random.normal(tf.shape(E_hat), stddev=0.05)
 
-                # Discriminator forward
-                Y_fake = self.discriminator(H_hat)
-                Y_real = self.discriminator(H)
-                Y_fake_e = self.discriminator(E_hat)
+                Y_fake = self.discriminator(H_hat_noisy)
+                Y_real = self.discriminator(H_noisy)
+                Y_fake_e = self.discriminator(E_hat_noisy)
 
-                # Discriminator loss
                 D_loss_real = tf.math.reduce_mean(
-                    tf.keras.losses.binary_crossentropy(tf.ones_like(Y_real), Y_real, from_logits=True)
+                    tf.keras.losses.binary_crossentropy(0.9 * tf.ones_like(Y_real), Y_real, from_logits=True)
                 )
                 D_loss_fake = tf.math.reduce_mean(
                     tf.keras.losses.binary_crossentropy(tf.zeros_like(Y_fake), Y_fake, from_logits=True)
@@ -126,39 +118,28 @@ class TimeGAN(tf.keras.Model):
 
             D_var_list = self.discriminator.trainable_weights
             D_grads = tape.gradient(D_loss, D_var_list)
+            D_grads, _ = tf.clip_by_global_norm(D_grads, 5.0)
             optimizer.apply_gradients(zip(D_grads, D_var_list))
-
         else:
-            # Checking if D_loss > 0.15
             H = self.embedder(X)
             E_hat = self.generator(Z)
-
-            # Supervisor & Recovery
-            H_hat_supervise = self.supervisor(H)
             H_hat = self.supervisor(E_hat)
-            X_hat = self.recovery(H_hat)
 
-            # Discriminator forward
-            Y_fake = self.discriminator(H_hat)
-            Y_real = self.discriminator(H)
-            Y_fake_e = self.discriminator(E_hat)
+            H_noisy = H + tf.random.normal(tf.shape(H), stddev=0.05)
+            H_hat_noisy = H_hat + tf.random.normal(tf.shape(H_hat), stddev=0.05)
+            E_hat_noisy = E_hat + tf.random.normal(tf.shape(E_hat), stddev=0.05)
 
-            # Discriminator loss
-            D_loss_real = tf.math.reduce_mean(
-                tf.keras.losses.binary_crossentropy(tf.ones_like(Y_real), Y_real, from_logits=True)
-            )
-            D_loss_fake = tf.math.reduce_mean(
-                tf.keras.losses.binary_crossentropy(tf.zeros_like(Y_fake), Y_fake, from_logits=True)
-            )
-            D_loss_fake_e = tf.math.reduce_mean(
-                tf.keras.losses.binary_crossentropy(tf.zeros_like(Y_fake_e), Y_fake_e, from_logits=True)
-            )
+            Y_fake = self.discriminator(H_hat_noisy)
+            Y_real = self.discriminator(H_noisy)
+            Y_fake_e = self.discriminator(E_hat_noisy)
+
+            D_loss_real = tf.math.reduce_mean(tf.keras.losses.binary_crossentropy(0.9 * tf.ones_like(Y_real), Y_real, from_logits=True))
+            D_loss_fake = tf.math.reduce_mean(tf.keras.losses.binary_crossentropy(tf.zeros_like(Y_fake), Y_fake, from_logits=True))
+            D_loss_fake_e = tf.math.reduce_mean(tf.keras.losses.binary_crossentropy(tf.zeros_like(Y_fake_e), Y_fake_e, from_logits=True))
             D_loss = D_loss_real + D_loss_fake + gamma * D_loss_fake_e
-        
 
         return D_loss
 
-    # E_solver
     def embedding_forward_joint(self, X, optimizer, eta):
         with tf.GradientTape() as tape:
             H = self.embedder(X, training=True)
@@ -173,361 +154,228 @@ class TimeGAN(tf.keras.Model):
                 self.mse(H[:, 1:, :], H_hat_supervise[:, :-1, :])
             )
             E_loss = E_loss0 + eta * G_loss_S
-        
+
         var_list = self.embedder.trainable_weights + self.recovery.trainable_weights
         grads = tape.gradient(E_loss, var_list)
+        grads, _ = tf.clip_by_global_norm(grads, 5.0)
         optimizer.apply_gradients(zip(grads, var_list))
 
         return E_loss
 
-    # Inference
-    """
-    def generate(self, Z, ori_data_num, ori_time, max_val, min_val):
-        E_hat = self.generator(Z)
-        H_hat = self.supervisor(E_hat)
-        generated_data_curr = self.recovery(H_hat)
-        generated_data_curr = generated_data_curr.numpy()
-        generated_data = list()
-
-        for i in range(ori_data_num):
-            temp = generated_data_curr[i, :ori_time[i], :]
-            generated_data.append(temp)
-        
-        # Renormalization
-        generated_data = generated_data * max_val
-        generated_data = generated_data + min_val
-        
-        return generated_data
-    """
     def generate(self, Z, ori_data_num, ori_time, max_val, min_val, batch_size=32):
-        """
-        Args:
-            Z: input random noises
-            ori_data_num: the first dimension of ori_data.shape
-            ori_time: timesteps of original data
-            max_val: the maximum value of MinMaxScaler(ori_data)
-            min_val: the minimum value of MinMaxScaler(ori_data)
-        Return:
-            generated_data: synthetic time-series data
-        """
         generated = []
         n = Z.shape[0]
-
         for start in range(0, n, batch_size):
             end = start + batch_size
             Z_mb = Z[start:end]
-
             E_hat = self.generator(Z_mb, training=False)
             H_hat = self.supervisor(E_hat, training=False)
             generated_data_curr = self.recovery(H_hat, training=False).numpy()
-
             for i in range(len(Z_mb)):
-                temp = generated_data_curr[i, :ori_time[start + i], :]
+                curr_len = generated_data_curr.shape[1]
+                temp = generated_data_curr[i, :curr_len, :]
                 generated.append(temp)
-
-        generated = np.array(generated)
-        generated = generated * max_val
-        generated = generated + min_val
-        return generated
-
-    # Inference by autoencoder
-    """
-    def ae_generate(self, ori_data, ori_data_num, ori_time, max_val, min_val):
-        H = self.embedder(ori_data)
-        generated_data_curr = self.recovery(H)
-        generated_data_curr = generated_data_curr.numpy()
-        generated_data = list()
-
-        for i in range(ori_data_num):
-            temp = generated_data_curr[i, :ori_time[i], :]
-            generated_data.append(temp)
-
-        # Renormalization
-        generated_data = generated_data * max_val
-        generated_data = generated_data + min_val
-
-        return generated_data
-    """
-    def ae_generate(self, ori_data, ori_data_num, ori_time, max_val, min_val, batch_size=32):
-        generated = []
-        n = ori_data.shape[0]
-
-        for start in range(0, n, batch_size):
-            end = start + batch_size
-            X_mb = ori_data[start:end]
-
-            H = self.embedder(X_mb, training=False)
-            generated_data_curr = self.recovery(H, training=False).numpy()
-
-            for i in range(len(X_mb)):
-                temp = generated_data_curr[i, :ori_time[start + i], :]
-                generated.append(temp)
-
-        generated = np.array(generated)
-        generated = generated * max_val
-        generated = generated + min_val
-        return generated
-
-    # Direct inference (testing)
-    """
-    def generator_inference(self, z_dim, ori_data, model_dir):
-        no, seq_len, dim = np.asarray(ori_data).shape
-        ori_time, max_seq_len = extract_time(ori_data)
-        # Normalization
-        _, min_val, max_val = MinMaxScaler(ori_data)
-
-
-        if z_dim == -1:  # choose z_dim for the dimension of noises
-            z_dim = dim
-        Z = random_generator(no, z_dim, ori_time, max_seq_len)
-
-        # Load models
-        self.recovery.load_weights(model_dir)
-        self.supervisor.load_weights(model_dir)
-        self.generator.load_weights(model_dir)
-
-        E_hat = self.generator(Z)
-        H_hat = self.supervisor(E_hat)
-        generated_data_curr = self.recovery(H_hat)
-        generated_data = list()
-
-        for i in range(ori_data_num):
-            temp = generated_data_curr[i, :ori_time[i], :]
-            generated_data.append(temp)
-        
-        # Renormalization
-        generated_data = generated_data * max_val
-        generated_data = generated_data + min_val
-        
-        return generated_data
-    """
-
-    def generator_inference(self, z_dim, ori_data, model_dir, batch_size=32):
-        """This function is currently not used.
-        Args:
-            Z: input random noises
-            ori_data: the original dataset (for information extraction)
-            trained_model: trained Generator
-        Return:
-            generated_data: synthetic time-series data
-        """
-        no, seq_len, dim = np.asarray(ori_data).shape
-        ori_time, max_seq_len = extract_time(ori_data)
-        _, min_val, max_val = MinMaxScaler(ori_data)
-
-        if z_dim == -1:
-            z_dim = dim
-
-        Z = random_generator(no, z_dim, ori_time, max_seq_len)
-
-        self.recovery.load_weights(os.path.join(model_dir, "recovery.h5"))
-        self.supervisor.load_weights(os.path.join(model_dir, "supervisor.h5"))
-        self.generator.load_weights(os.path.join(model_dir, "generator.h5"))
-
-        generated = []
-
-        for start in range(0, no, batch_size):
-            end = start + batch_size
-            Z_mb = tf.convert_to_tensor(Z[start:end], dtype=tf.float32)
-
-            E_hat = self.generator(Z_mb, training=False)
-            H_hat = self.supervisor(E_hat, training=False)
-            generated_data_curr = self.recovery(H_hat, training=False).numpy()
-
-            for i in range(len(Z_mb)):
-                temp = generated_data_curr[i, :ori_time[start + i], :]
-                generated.append(temp)
-
         generated = np.array(generated)
         generated = generated * max_val
         generated = generated + min_val
         return generated
 
 
-def train_timegan(ori_data, dynamic_time, args):
-    # ori_data: (N, T, D)
+def train_timegan(ori_data, dynamic_time, args, starting_phase='embedding', load_path=None):
     no, seq_len, dim = np.asarray(ori_data).shape
-
-    # Jeśli nie ustawiono z_dim, ustaw takie samo jak liczba cech
-    if args.z_dim == -1:
-        args.z_dim = dim
-
-    # Wyciągamy długości sekwencji i max_seq_len
+    if args.z_dim == -1: args.z_dim = dim
     ori_time, max_seq_len = extract_time(ori_data)
-
-    # Normalizacja do [0,1]
-    ori_data, min_val, max_val = MinMaxScaler(ori_data)
-
-    # UZUPEŁNIAMY ARGUMENTY, KTÓRYCH OCZEKUJĄ MODUŁY
-    args.max_seq_len = max_seq_len      # u Ciebie 2048
-    args.feature_dim = dim              # u Ciebie 2
-
-    # Tworzymy model TimeGAN
+    args.max_seq_len = max_seq_len
+    args.feature_dim = dim
+    latent_len = max_seq_len // 4
     model = TimeGAN(args)
 
-    # ===== PRE-BUILD: poprawne dummy tensory dla wszystkich pod-sieci =====
-    # X: (batch, T, D)
-    dummy_X = tf.random.uniform(
-        shape=[args.batch_size, args.max_seq_len, args.feature_dim]
-    )
-    # Z: (batch, T, Z)
-    dummy_Z = tf.random.uniform(
-        shape=[args.batch_size, args.max_seq_len, args.z_dim]
-    )
-
-    # Embedder: X -> H  (hidden_dim)
+    dummy_X = tf.random.uniform(shape=[args.batch_size, args.max_seq_len, args.feature_dim])
+    dummy_Z = tf.random.uniform(shape=[args.batch_size, latent_len, args.z_dim])
     dummy_H = model.embedder(dummy_X)
-    # Recovery: H -> X_tilde
     _ = model.recovery(dummy_H)
-    # Generator: Z -> H_hat
     dummy_H_hat = model.generator(dummy_Z)
-    # Supervisor: H -> H_supervise
     _ = model.supervisor(dummy_H)
-    # Discriminator: działa na przestrzeni H (prawdziwej/syntetycznej)
     _ = model.discriminator(dummy_H_hat)
-    # ===== KONIEC PRE-BUILD =====
 
-    # Ustawiamy optymalizator (legacy.Adam, żeby nie było problemu z var-key)
+    if load_path:
+        model.embedder.load_weights(os.path.join(load_path, "embedder.h5"))
+        model.recovery.load_weights(os.path.join(load_path, "recovery.h5"))
+        model.generator.load_weights(os.path.join(load_path, "generator.h5"))
+        model.supervisor.load_weights(os.path.join(load_path, "supervisor.h5"))
+        model.discriminator.load_weights(os.path.join(load_path, "discriminator.h5"))
+
     if args.optimizer == 'adam':
-        optimizer = tf.keras.optimizers.legacy.Adam(epsilon=args.epsilon)
+        opt_e = tf.keras.optimizers.legacy.Adam(learning_rate=2e-4, beta_1=0.5, beta_2=0.9, epsilon=args.epsilon)
+        opt_g = tf.keras.optimizers.legacy.Adam(learning_rate=2e-4, beta_1=0.5, beta_2=0.9, epsilon=args.epsilon)
+        opt_d = tf.keras.optimizers.legacy.Adam(learning_rate=5e-5, beta_1=0.5, beta_2=0.9, epsilon=args.epsilon)
     else:
         raise ValueError("Only 'adam' optimizer is supported in this setup.")
 
-    print('Set up Tensorboard')
     current_time = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     train_log_dir = os.path.join('tensorboard', current_time + '-' + args.exp_name)
     train_summary_writer = tf.summary.create_file_writer(train_log_dir)
-    # save args to tensorboard folder
-    save_dict_to_json(args.__dict__, os.path.join(train_log_dir, 'params.json'))
 
-    # 1. Embedding network training
-    print('Start Embedding Network Training')
-    start = time.time()
-    for itt in range(args.embedding_iterations):
-    #for itt in range(1):
-        X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size, use_tf_data=False)
-        X_mb = tf.convert_to_tensor(X_mb, dtype=tf.float32)
-        step_e_loss = model.recovery_forward(X_mb, optimizer)
-        if itt % 100 == 0:
-            print('step: '+ str(itt) + '/' + str(args.embedding_iterations) +
-                    ', e_loss: ' + str(np.round(np.sqrt(step_e_loss),4)))
-            # Write to Tensorboard
-            with train_summary_writer.as_default():
-                tf.summary.scalar('Embedding_loss', np.round(np.sqrt(step_e_loss),4), step=itt)
+    if starting_phase == 'embedding':
+        print('Start Embedding Network Training')
+        start = time.time()
+        for itt in range(args.embedding_iterations):
+            X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size, use_tf_data=False)
+            step_e_loss = model.recovery_forward(tf.convert_to_tensor(X_mb, dtype=tf.float32), opt_e)
+            if itt % 100 == 0:
+                print(f'step: {itt}/{args.embedding_iterations}, e_loss: {np.round(np.sqrt(step_e_loss),4)}')
+                with train_summary_writer.as_default(): tf.summary.scalar('Embedding_loss', np.round(np.sqrt(step_e_loss),4), step=itt)
+        print(f'Train embedding time elapsed: {time.time()-start} sec')
 
-    print('Finish Embedding Network Training')
-    end = time.time()
-    print('Train embedding time elapsed: {} sec'.format(end-start))
-
-    # 2. Training only with supervised loss
-    if args.gen_type == 'autoencoder':
-        print('Skip Training with Supervised Loss')
-    else:
+    if starting_phase in ['embedding', 'supervised']:
         print('Start Training with Supervised Loss Only')
         start = time.time()
         for itt in range(args.supervised_iterations):
-        #for itt in range(1):
             X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size)
-            Z_mb = random_generator(args.batch_size, args.z_dim, T_mb, args.max_seq_len)
-
-            X_mb = tf.convert_to_tensor(X_mb, dtype=tf.float32)
-            Z_mb = tf.convert_to_tensor(Z_mb, dtype=tf.float32)
-
-            step_g_loss_s = model.supervisor_forward(X_mb, Z_mb, optimizer)
+            Z_mb = random_generator(args.batch_size, args.z_dim, [latent_len]*args.batch_size, latent_len)
+            step_g_loss_s = model.supervisor_forward(tf.convert_to_tensor(X_mb, dtype=tf.float32), tf.convert_to_tensor(Z_mb, dtype=tf.float32), opt_g)
             if itt % 100 == 0:
-                print('step: '+ str(itt)  + '/' + str(args.supervised_iterations) +', s_loss: '
-                            + str(np.round(np.sqrt(step_g_loss_s),4)))
-                # Write to Tensorboard
-                with train_summary_writer.as_default():
-                    tf.summary.scalar('Supervised_loss', np.round(np.sqrt(step_g_loss_s),4), step=itt)
-        
-        print('Finish Training with Supervised Loss Only')
-        end = time.time()
-        print('Train Supervisor time elapsed: {} sec'.format(end-start))
+                print(f'step: {itt}/{args.supervised_iterations}, s_loss: {np.round(np.sqrt(step_g_loss_s),4)}')
+                with train_summary_writer.as_default(): tf.summary.scalar('Supervised_loss', np.round(np.sqrt(step_g_loss_s),4), step=itt)
+        print(f'Train Supervisor time elapsed: {time.time()-start} sec')
 
-    # 3. Joint Training
-    if args.gen_type == 'autoencoder':
-        print('Skip Joint Training')
-    else:
-        print('Start Joint Training')
-        start = time.time()
-        for itt in range(args.joint_iterations):
-        #for itt in range(1):
-            # Generator training (two times as discriminator training)
-            for g_more in range(2):
-                X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size)
-                Z_mb = random_generator(args.batch_size, args.z_dim, T_mb, args.max_seq_len)
-                
-                X_mb = tf.convert_to_tensor(X_mb, dtype=tf.float32)
-                Z_mb = tf.convert_to_tensor(Z_mb, dtype=tf.float32)
+    print('Start Joint Training')
+    start_it = int(load_path.split("step_")[-1]) if load_path and "step_" in load_path else 0
+    start = time.time()
 
-                step_g_loss_u, step_g_loss_s, step_g_loss_v = model.generator_forward(X_mb,
-                                                                                    Z_mb,
-                                                                                    optimizer)
-                step_e_loss_t0 = model.embedding_forward_joint(X_mb, optimizer, args.eta)
+    best_score = float('inf')
+    collapse_counter = 0
 
-            # Discriminator training
+    def get_smooth_weights(itt, args):
+        transition_start = args.stage1_iterations - 5000
+        transition_end = args.stage1_iterations + 5000
+        if itt < transition_start:
+            return 100.0, 5.0
+        elif itt < transition_end:
+            progress = (itt - transition_start) / 10000.0
+            s_weight_curr = 100.0 - (90.0 * progress) 
+            v_weight_curr = 5.0 - (4.0 * progress)    
+            return s_weight_curr, v_weight_curr
+        else:
+            return 10.0, 1.0
+
+    def get_d_active_prob(itt, args):
+        if itt < args.generator_warmup_steps:
+            return 0.0
+        elif itt < args.generator_warmup_steps + 2000:
+            return (itt - args.generator_warmup_steps) / 2000.0
+        return 1.0
+
+    for itt in range(start_it, args.joint_iterations):
+        s_w, v_w = get_smooth_weights(itt, args)
+
+        for g_more in range(3):
             X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size)
-            Z_mb = random_generator(args.batch_size, args.z_dim, T_mb, args.max_seq_len)
+            Z_mb = random_generator(args.batch_size, args.z_dim, [latent_len]*args.batch_size, latent_len)
+            X_mb_t, Z_mb_t = tf.convert_to_tensor(X_mb, dtype=tf.float32), tf.convert_to_tensor(Z_mb, dtype=tf.float32)
+            
+            step_g_loss_u, step_g_loss_s, step_g_loss_v = model.generator_forward(X_mb_t, Z_mb_t, opt_g, v_weight=v_w, s_weight=s_w)
+            step_e_loss_t0 = model.embedding_forward_joint(X_mb_t, opt_e, args.eta)
 
-            X_mb = tf.convert_to_tensor(X_mb, dtype=tf.float32)
-            Z_mb = tf.convert_to_tensor(Z_mb, dtype=tf.float32)
+        X_mb, T_mb = batch_generator(ori_data, ori_time, args.batch_size)
+        Z_mb = random_generator(args.batch_size, args.z_dim, [latent_len]*args.batch_size, latent_len)
+        X_mb_t, Z_mb_t = tf.convert_to_tensor(X_mb, dtype=tf.float32), tf.convert_to_tensor(Z_mb, dtype=tf.float32)
 
-            check_d_loss = model.discriminator_forward(X_mb, Z_mb, train_D=False)
-            if (check_d_loss > 0.15):
-                step_d_loss = model.discriminator_forward(X_mb, Z_mb, optimizer, train_D=True)
+        check_d_loss = model.discriminator_forward(X_mb_t, Z_mb_t, opt_d, train_D=False)
+
+        # ZMIANA 1: Podniesienie progu dla dyskryminatora do 0.4
+        if random.random() < get_d_active_prob(itt, args):
+            if check_d_loss > 0.4: 
+                step_d_loss = model.discriminator_forward(X_mb_t, Z_mb_t, opt_d, train_D=True)
             else:
                 step_d_loss = check_d_loss
+        else:
+            step_d_loss = check_d_loss
 
-            if itt % 100 == 0:
-                print('step: '+ str(itt) + '/' + str(args.joint_iterations) +
-                    ', d_loss: ' + str(np.round(step_d_loss, 4)) +
-                    ', g_loss_u: ' + str(np.round(step_g_loss_u, 4)) +
-                    ', g_loss_s: ' + str(np.round(np.sqrt(step_g_loss_s), 4)) +
-                    ', g_loss_v: ' + str(np.round(step_g_loss_v, 4)) +
-                    ', e_loss_t0: ' + str(np.round(np.sqrt(step_e_loss_t0), 4)))
-                # Write to Tensorboard
+        # ZMIANA 3: Logowanie wizualnego preview sygnalow co 5000 krokow
+        if itt % 5000 == 0 and itt > 0:
+            Z_preview = random_generator(5, args.z_dim, [latent_len]*5, latent_len)
+            Z_preview_t = tf.convert_to_tensor(Z_preview, dtype=tf.float32)
+            E_hat_p = model.generator(Z_preview_t, training=False)
+            H_hat_p = model.supervisor(E_hat_p, training=False)
+            X_preview = model.recovery(H_hat_p, training=False).numpy()
+
+            preview_dir = os.path.join(train_log_dir, "previews")
+            os.makedirs(preview_dir, exist_ok=True)
+
+            fig, axs = plt.subplots(5, 1, figsize=(10, 8))
+            for i in range(5):
+                curr_len = X_preview.shape[1]
+                axs[i].plot(X_preview[i, :curr_len, 0], label='Ch0')
+                if X_preview.shape[-1] > 1:
+                    axs[i].plot(X_preview[i, :curr_len, 1], label='Ch1', alpha=0.7)
+                axs[i].set_ylim([-1.2, 1.2])
+                axs[i].legend(loc='upper right')
+            plt.tight_layout()
+            plt.savefig(os.path.join(preview_dir, f"preview_step_{itt}.png"))
+            plt.close()
+
+        if itt % 1000 == 0:
+            ckpt_dir = os.path.join(train_log_dir, "checkpoints", f"step_{itt}")
+            os.makedirs(ckpt_dir, exist_ok=True)
+            model.embedder.save_weights(os.path.join(ckpt_dir, "embedder.h5"))
+            model.recovery.save_weights(os.path.join(ckpt_dir, "recovery.h5"))
+            model.generator.save_weights(os.path.join(ckpt_dir, "generator.h5"))
+            model.supervisor.save_weights(os.path.join(ckpt_dir, "supervisor.h5"))
+            model.discriminator.save_weights(os.path.join(ckpt_dir, "discriminator.h5"))
+
+            if itt > 10000:
+                d_val = float(step_d_loss)
+                v_val = float(step_g_loss_v)
+                
+                score = abs(d_val - 0.6) + 5.0 * v_val
+
+                # ZMIANA 2: Logowanie Score do TensorBoard
                 with train_summary_writer.as_default():
-                    tf.summary.scalar('Joint/Discriminator',
-                                    np.round(step_d_loss, 4), step=itt)
-                    tf.summary.scalar('Joint/Generator',
-                                    np.round(step_g_loss_u, 4), step=itt)
-                    tf.summary.scalar('Joint/Supervisor',
-                                    np.round(step_g_loss_s, 4), step=itt)
-                    tf.summary.scalar('Joint/Moments',
-                                    np.round(step_g_loss_v, 4), step=itt)
-                    tf.summary.scalar('Joint/Embedding',
-                                    np.round(step_e_loss_t0, 4), step=itt)
-        print('Finish Joint Training')
-        end = time.time()
-        print('Train jointly time elapsed: {} sec'.format(end-start))
+                    tf.summary.scalar('Score/best_score', best_score if best_score != float('inf') else score, step=itt)
+                    tf.summary.scalar('Score/current_score', score, step=itt)
 
-    # === Save trained TimeGAN components ===
+                if score < best_score:
+                    best_score = score
+                    best_dir = os.path.join(train_log_dir, "checkpoints", "best")
+                    os.makedirs(best_dir, exist_ok=True)
+                    model.embedder.save_weights(os.path.join(best_dir, "embedder.h5"))
+                    model.recovery.save_weights(os.path.join(best_dir, "recovery.h5"))
+                    model.generator.save_weights(os.path.join(best_dir, "generator.h5"))
+                    model.supervisor.save_weights(os.path.join(best_dir, "supervisor.h5"))
+                    model.discriminator.save_weights(os.path.join(best_dir, "discriminator.h5"))
+                    with open(os.path.join(best_dir, "step.txt"), "w") as f:
+                        f.write(f"Zapisano w kroku {itt}. Best Score: {best_score}")
+
+                if v_val > 0.3:
+                    collapse_counter += 1
+                else:
+                    collapse_counter = 0
+
+                if collapse_counter >= 3:
+                    print(f"\n[STOP] Wykryto kolaps w kroku {itt} (g_loss_v za wysokie przez 3 tys. krokow)!")
+                    print(f"Najlepszy model bezpiecznie zapisano w folderze 'best' z wynikiem {best_score:.4f}.")
+                    break
+
+        if itt % 100 == 0:
+            print(f"step: {itt}/{args.joint_iterations}, d_loss: {np.round(step_d_loss, 4)}, g_loss_u: {np.round(step_g_loss_u, 4)}, g_loss_s: {np.round(np.sqrt(step_g_loss_s), 4)}, g_loss_v: {np.round(step_g_loss_v, 4)}, e_loss_t0: {np.round(np.sqrt(step_e_loss_t0), 4)}")
+            with train_summary_writer.as_default():
+                tf.summary.scalar('Joint/Discriminator', np.round(step_d_loss, 4), step=itt)
+                tf.summary.scalar('Joint/Generator', np.round(step_g_loss_u, 4), step=itt)
+                tf.summary.scalar('Joint/Supervisor', np.round(step_g_loss_s, 4), step=itt)
+                tf.summary.scalar('Joint/Moments', np.round(step_g_loss_v, 4), step=itt)
+                tf.summary.scalar('Joint/Embedding', np.round(step_e_loss_t0, 4), step=itt)
+                
+                tf.summary.scalar('Weights/s_weight', np.round(s_w, 4), step=itt)
+                tf.summary.scalar('Weights/v_weight', np.round(v_w, 4), step=itt)
+    
+    print(f'Train jointly time elapsed: {time.time()-start} sec')
     model_dir = os.path.join(train_log_dir, "models")
     os.makedirs(model_dir, exist_ok=True)
-
-    # Save each component
     model.embedder.save_weights(os.path.join(model_dir, "embedder.h5"))
     model.recovery.save_weights(os.path.join(model_dir, "recovery.h5"))
     model.generator.save_weights(os.path.join(model_dir, "generator.h5"))
     model.supervisor.save_weights(os.path.join(model_dir, "supervisor.h5"))
     model.discriminator.save_weights(os.path.join(model_dir, "discriminator.h5"))
-
     print(f"[INFO] Saved TimeGAN models to: {model_dir}")
-
-    preview_no = 10
-    preview_idx = np.random.choice(no, size=preview_no, replace=False)
-
-    preview_time = [ori_time[i] for i in preview_idx]
-
-    ## Synthetic data generation
-    if args.gen_type == 'autoencoder':
-        input_ori = tf.convert_to_tensor(ori_data[preview_idx], dtype=tf.float32)
-        generated_data = model.ae_generate(input_ori, preview_no, preview_time, max_val, min_val)
-    else:
-        Z_mb = random_generator(preview_no, args.z_dim, preview_time, args.max_seq_len)
-        Z_mb = tf.convert_to_tensor(Z_mb, dtype=tf.float32)
-        generated_data = model.generate(Z_mb, preview_no, preview_time, max_val, min_val)
-
-
-    return generated_data, train_log_dir
+    return None, train_log_dir
