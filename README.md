@@ -36,7 +36,7 @@ The hard part is not *generating* something that looks like an ECG, but generati
 | Included | Not included |
 |---|---|
 | Data preparation: MIT-BIH → filtered, R-peak-centred 256-sample beats + rhythm (R-R) features, inter-patient split | Trained model weights: they stayed on the university GPU cluster |
-| Experiment A: my adaptation of TimeGAN (final iteration, git history from the original) | Intermediate experiments (WGAN-GP V1–V4, conditional V6, ablation variants) as separate files |
+| Experiment A: my adaptation of TimeGAN (two example iterations out of many: the earliest preserved and the final one; git history from the original) | Intermediate experiments (WGAN-GP V1–V4, conditional V6, ablation variants) as separate files |
 | Experiment B: unconditional WGAN-GP V5 + diagnostic tools | The full thesis text (available on request, see the end of this README) |
 | Final model: conditional GAN V7 + TSTR/TRTR/Hybrid evaluation + distribution metrics | |
 | Original logs, result tables and plots from the thesis runs (`results/`, `figures/`) | |
@@ -83,7 +83,7 @@ Version map: V1–V5 = unconditional WGAN-GP (normal beats only), V6 = first cla
 
 **Result.** Between 2025-12-31 and 2026-04-28 I ran **31 training runs in 13 configurations**. The model produced noisy, ECG-like signals, but did not reproduce them on retraining, and after about 32,000 iterations it always collapsed into rectangular oscillations.
 
-**Decision.** I stopped this line. Cutting the window from 2,048 to 256 samples removed the very advantage that justified a recurrent model (long-range memory), and published evaluations of TimeGAN on physiological signals report the same problem. *In git:* `timegan/` starts from the unchanged original implementation, followed by my earliest preserved iteration (2048-sample, single-channel) and the final version. The intermediate iterations were never version-controlled. They are described in the thesis, and the run names survive in the cluster logs.
+**Decision.** I stopped this line. Cutting the window from 2,048 to 256 samples removed the very advantage that justified a recurrent model (long-range memory), and published evaluations of TimeGAN on physiological signals report the same problem. *In git:* on top of the unchanged original implementation, `timegan/` shows **two example iterations** of my adaptation that I can still share: the earliest preserved one (2048-sample, single-channel) and the final one. They are not the full history of changes. Between them there were many more versions (the 13 configurations above), which were never version-controlled. The thesis describes them, and the run names survive in the cluster logs.
 
 ### 2. Convolutional WGAN-GP: the right shape, but a "fingerprint"
 

@@ -36,7 +36,7 @@ Trudność nie polega na *wygenerowaniu* czegoś, co wygląda jak EKG, tylko na 
 | Jest | Nie ma |
 |---|---|
 | Przygotowanie danych: MIT-BIH → przefiltrowane, wycentrowane na załamku R uderzenia po 256 próbek + cechy rytmu (R-R), podział międzypacjentowy | Wag wytrenowanych modeli: zostały na uczelnianym klastrze GPU |
-| Eksperyment A: moja adaptacja TimeGAN-a (ostatnia iteracja, historia git od oryginału) | Eksperymentów pośrednich (WGAN-GP V1–V4, warunkowy V6, warianty ablacji) jako osobnych plików |
+| Eksperyment A: moja adaptacja TimeGAN-a (dwie przykładowe iteracje z wielu: najwcześniejsza zachowana i końcowa; historia git od oryginału) | Eksperymentów pośrednich (WGAN-GP V1–V4, warunkowy V6, warianty ablacji) jako osobnych plików |
 | Eksperyment B: bezwarunkowy WGAN-GP V5 + narzędzia diagnostyczne | Pełnego tekstu pracy (dostępny na prośbę, zob. koniec tego README) |
 | Model końcowy: warunkowy GAN V7 + ewaluacja TSTR/TRTR/Hybrid + metryki rozkładów | |
 | Oryginalne logi, tabele wyników i wykresy z przebiegów do pracy (`results/`, `figures/`) | |
@@ -83,7 +83,7 @@ Mapa wersji: V1–V5 = bezwarunkowy WGAN-GP (tylko uderzenia prawidłowe), V6 = 
 
 **Wynik.** Między 2025-12-31 a 2026-04-28 wykonałem **31 przebiegów treningowych w 13 konfiguracjach**. Model wytwarzał zaszumione sygnały przypominające EKG, ale nie odtwarzał ich przy ponownym treningu, a po około 32 000 iteracji zawsze zapadał się w prostokątne oscylacje.
 
-**Decyzja.** Zamknąłem tę ścieżkę. Skrócenie okna z 2048 do 256 próbek usunęło tę samą zaletę, która uzasadniała model rekurencyjny (pamięć długiego zasięgu), a opublikowane ewaluacje TimeGAN-a na sygnałach fizjologicznych opisują ten sam problem. *W gicie:* `timegan/` zaczyna się od niezmienionej oryginalnej implementacji, po niej jest moja najwcześniejsza zachowana iteracja (2048 próbek, jeden kanał) i wersja końcowa. Iteracje pośrednie nigdy nie trafiły do systemu kontroli wersji. Opisuje je praca, a nazwy przebiegów przetrwały w logach klastra.
+**Decyzja.** Zamknąłem tę ścieżkę. Skrócenie okna z 2048 do 256 próbek usunęło tę samą zaletę, która uzasadniała model rekurencyjny (pamięć długiego zasięgu), a opublikowane ewaluacje TimeGAN-a na sygnałach fizjologicznych opisują ten sam problem. *W gicie:* na niezmienionej oryginalnej implementacji `timegan/` pokazuje **dwie przykładowe iteracje** mojej adaptacji, które mogę udostępnić: najwcześniejszą zachowaną (2048 próbek, jeden kanał) i końcową. To nie jest pełna historia zmian. Pomiędzy nimi powstało wiele kolejnych wersji (wspomniane 13 konfiguracji), które nigdy nie trafiły do systemu kontroli wersji. Opisuje je praca, a nazwy przebiegów przetrwały w logach klastra.
 
 ### 2. Konwolucyjny WGAN-GP: właściwy kształt, ale „odcisk palca”
 
