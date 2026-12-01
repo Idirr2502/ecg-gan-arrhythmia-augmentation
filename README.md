@@ -8,8 +8,8 @@ Code from my master's thesis: generative models that create realistic, single-he
 
 - **Problem.** Heartbeat classifiers learn the common cases well and the rare ones badly, because rare arrhythmias are rare in the data. Real patient ECGs are also hard to collect and share. Can a model *generate* realistic beats of a chosen type to fill these gaps?
 - **What I built.** A data pipeline on the public MIT-BIH Arrhythmia Database and three generative architectures, tried one after another: a recurrent TimeGAN, a convolutional WGAN-GP and, as the final model, a **conditional GAN that generates any of 8 beat types on request**.
-- **Result.** A classifier trained **only on synthetic beats** recognizes right bundle branch block (class R) in real, previously unseen patients with **F1 = 0.85 (precision 0.99)**. The baseline conditional model scored **0.00** on this class, because it ignored the requested type. Adding synthetic beats to the real training data raises the 8-class macro F1 from **0.369 to 0.435**.
-- **Equally important: the limits.** The gain disappears at the coarser 5-class level. One class (L) fails for every model, including one trained on real data. A deep classifier can still tell synthetic from real beats with about 99 % accuracy. The sections below explain why.
+- **Result.** On class R (right bundle branch block), a classifier trained on real data scores **F1 = 0.07** on new patients, while one trained **only on synthetic beats** scores **F1 = 0.85 (precision 0.99)**. The baseline conditional model scored **0.00** on this class, because it ignored the requested type. Across all 8 classes, adding synthetic beats to the real training data raises macro F1 from **0.369 to 0.435** (single run; see Limitations).
+- **Equally important: the limits.** The gain disappears at the coarser 5-class level, and part of the 8-class gain may come from rebalancing the rare classes rather than from the quality of the conditional model. All numbers come from single runs. One class (L) fails for every model, including one trained on real data. In a two-sample test on the unconditional WGAN-GP (normal beats only), a deep classifier told synthetic from real beats with about 99 % accuracy; the final conditional model was not tested this way. The sections below explain all of this.
 
 ## Why this matters
 
@@ -19,12 +19,17 @@ The hard part is not *generating* something that looks like an ECG, but generati
 
 ## Glossary (one line each)
 
+- **ECG beat**: a small P wave, then a sharp spike (the QRS complex, whose top is the R peak), then a T wave.
+- **R-R interval**: the time between consecutive heartbeats (R peak to R peak); it describes the rhythm.
+- **Lead**: one electrode view of the heart's electrical activity. MIT-BIH has two leads per recording.
+- **AAMI groups**: the standard grouping of beat types into 5 classes (N, S, V, F, Q), used to compare ECG classifiers.
 - **GAN (Generative Adversarial Network)**: two networks trained against each other. A *generator* creates samples, and a *critic* (or *discriminator*) learns to tell them apart from real ones.
 - **WGAN-GP**: a GAN variant with a more stable training signal (Wasserstein distance with a gradient penalty).
 - **Conditional GAN (cGAN)**: a GAN that receives a label ("make a class-R beat") together with the random noise.
 - **TSTR / TRTR / Hybrid**: three ways to train the same classifier, always **tested on real data from other patients**. TSTR = trained on synthetic beats only, TRTR = trained on real beats only (the reference), Hybrid = trained on real + synthetic.
-- **Inter-patient split**: no patient appears in both the training and the test set. It is harder than a random split, but it is the only honest test of generalization to new patients.
+- **Inter-patient split**: training and test beats come from different recordings (patients), following the standard inter-patient protocol for MIT-BIH. It is harder than a random split, but it is the honest test of generalization to new patients.
 - **Macro F1**: the F1 score averaged over classes with equal weight, so rare classes count as much as common ones.
+- **Balanced accuracy**: recall averaged over classes. **Cohen's κ**: agreement between predictions and true labels, corrected for agreement expected by chance.
 
 ## What is in this repository (and what is not)
 
@@ -36,7 +41,7 @@ The hard part is not *generating* something that looks like an ECG, but generati
 | Final model: conditional GAN V7 + TSTR/TRTR/Hybrid evaluation + distribution metrics | |
 | Original logs, result tables and plots from the thesis runs (`results/`, `figures/`) | |
 
-The code is the **original research code**, left as it was written. For this release I only cleaned it up: I translated comments and console messages to English, removed commented-out dead code, and changed file paths to a `data/` / `outputs/` layout. A small AST-based check confirmed that the logic of every function is unchanged. Plot titles and log messages in `results/` and `figures/` are the original outputs and are in Polish.
+The code is the **original research code**, left as it was written. For this release I only cleaned it up: I translated comments and console messages to English, removed commented-out dead code, and changed file paths to a `data/` / `outputs/` layout. A small AST-based check confirmed that the logic of every function is unchanged. Plot titles and log messages in `results/` and `figures/` are the original outputs and are in Polish. The published scripts are the last preserved versions of the thesis code; some details may differ slightly from the final description in the thesis.
 
 ## Pipeline overview
 
@@ -44,8 +49,8 @@ The code is the **original research code**, left as it was written. For this rel
 flowchart LR
     A[MIT-BIH<br/>48 records, 2 leads, 360 Hz] --> B[Filtering<br/>1.2-120 Hz band-pass<br/>49-61 Hz band-stop]
     B --> C[Beat extraction<br/>256 samples ~0.71 s<br/>centred on the R peak<br/>+ R-R rhythm features]
-    C --> D[Inter-patient split<br/>24 training / 22 test records]
-    D --> E[Training set<br/>capped + augmented<br/>28,094 beats]
+    C --> D["Inter-patient split<br/>24 training / 22 test records<br/>(of 48, 2 unused)"]
+    D --> E["Training set<br/>N and paced capped at 5,000<br/>rare A/F/f augmented 3–5x<br/>(small shifts, ±5 % amplitude)<br/>28,094 beats"]
     D --> F[Test set<br/>untouched, real only<br/>48,877 beats]
     E --> G[Generative model<br/>TimeGAN / WGAN-GP / cGAN V7]
     G --> H[Synthetic beats<br/>5,000 per class]
@@ -60,17 +65,23 @@ The 8 beat classes follow MIT-BIH annotations: **N** normal, **L** left / **R** 
 
 ## The research story: problem → hypothesis → experiment → decision
 
+Version map: V1–V5 = unconditional WGAN-GP (normal beats only), V6 = first class-conditional model, V7 = final model.
+
 ### 1. Recurrent TimeGAN: a dead end, and why
 
 **Hypothesis.** An ECG is a time series, so a model built for time series (TimeGAN, recurrent GRU cells) should fit.
 
-**What happened.** The first goal was a 5.6-second segment (2,048 samples). Even on an 80 GB A100 this was so memory-hungry that the batch size had to drop to 32 (typical GANs use 128–256), and one run of 20,000 iterations took 12.8 hours. The output was high-frequency noise: over thousands of steps the recurrent network "forgot" the sharp QRS complex (vanishing gradients). I shortened the window to 512 and then to 256 samples and diagnosed and fixed one failure after another:
+**What happened.** The first goal was a 5.6-second segment (2,048 samples). Even on an 80 GB A100 this was so memory-hungry that the batch size had to drop to 32 (typical GANs use 128–256), and one run of 20,000 iterations took **12.8 hours**. The output was high-frequency noise: over thousands of steps the recurrent network "forgot" the sharp QRS complex (vanishing gradients). I shortened the window to 512 and then to 256 samples and fixed one failure after another, but training **never became stable**.
 
-- **"Checkerboard" artifacts.** Upsampling layers created periodic stair-steps, and a verification CNN rejected 99 % of the beats because of them. Fix: transposed convolutions with a kernel size divisible by the stride.
+<details><summary>Debugging log</summary>
+
+- **"Checkerboard" artifacts.** Upsampling layers created periodic stair-steps, and a verification CNN identified the synthetic beats with 99 % accuracy because of them. Fix: transposed convolutions with a kernel size divisible by the stride.
 - **Blunted R peaks.** The output activation squeezed the peak values. Removing it exposed exploding gradients: the generator loss jumped from about 1–2 to more than 14 within about 100 iterations.
 - **Unstable training.** Fixes: separate optimizers for the embedder, the generator and the discriminator (a slower one for the discriminator), gradient clipping, and skipping discriminator updates when it was already "winning".
 
-**Result.** Between 2025-12-31 and 2026-04-28 I ran **31 training runs in 13 configurations**. The model sometimes briefly produced ECG-like signals, but did not reproduce them on retraining, and after about 32,000 iterations it always collapsed into rectangular oscillations.
+</details>
+
+**Result.** Between 2025-12-31 and 2026-04-28 I ran **31 training runs in 13 configurations**. The model produced noisy, ECG-like signals, but did not reproduce them on retraining, and after about 32,000 iterations it always collapsed into rectangular oscillations.
 
 **Decision.** I stopped this line. Cutting the window from 2,048 to 256 samples removed the very advantage that justified a recurrent model (long-range memory), and published evaluations of TimeGAN on physiological signals report the same problem. *In git:* `timegan/` starts from the unchanged original implementation, followed by my earliest preserved iteration (2048-sample, single-channel) and the final version. The intermediate iterations were never version-controlled. They are described in the thesis, and the run names survive in the cluster logs.
 
@@ -89,33 +100,35 @@ The mean spectrum and the autocorrelation match the real data as well:
 
 <p align="center"><img src="figures/wgan_gp/spectrum_ch0.png" width="80%" alt="Mean FFT spectrum, real vs synthetic"></p>
 
-**But.** An independent CNN classifier still told synthetic from real beats almost perfectly. I added loss terms aimed at every statistical difference I could measure: DC offset, the 50 Hz notch band, segment edges (V3, V4). Then I added self-attention and feature matching (V5). The statistics moved closer to the real data, but the detectability barely changed:
+**But.** An independent CNN classifier, trained to tell real from synthetic beats (a two-sample test), still separated them almost perfectly. Why this matters: a detector at 50 % accuracy means the two sets are indistinguishable, while near 100 % means the synthetic beats are trivially detectable. The worry is that a classifier trained on synthetic beats then learns the generator's artifacts instead of cardiology.
 
-| Version | Change | CNN real-vs-synthetic accuracy |
+The V2 baseline already had spectral and segment-edge (boundary) losses. V3 tuned the statistical loss terms, V4 added DC-offset and 50 Hz notch-band losses, and V5 added self-attention and feature matching. The statistics moved closer to the real data, but the detectability barely changed:
+
+| Version | Change | CNN real-vs-synthetic accuracy (50 % = indistinguishable) |
 |---|---|---|
 | V2 | baseline (spectral + boundary losses) | 99.80 % |
 | V3 | tuned statistical loss terms | 99.60 % |
 | V4 | + DC and notch-band losses | 98.95 % |
 | V5 | + self-attention + feature matching | 99.65 % |
 
-**Decision.** This is the known "GAN fingerprint" effect: generators leave multi-scale structural traces that simple statistics do not capture but a deep network does. More model capacity did not remove it. So I **changed the success criterion**: from "indistinguishable from real" to "**useful for the downstream task**", measured with TSTR.
+**Decision.** This is the known "GAN fingerprint" effect: generators leave multi-scale structural traces that simple statistics do not capture but a deep network does. More model capacity did not remove it. So I **changed the success criterion**: from "indistinguishable from real" to "**useful for the downstream task**", measured with TSTR on real patients.
 
 ### 3. Conditional GAN: the model ignored the requested class
 
-**Problem.** The baseline conditional model (V6) received the class label only at its input. For classes whose shape differs only subtly from normal beats, it generated an averaged normal beat regardless of the label. A classifier trained on its output scored **F1 = 0.00 on class R**. The literature calls this collapse by conditioning.
+**Problem.** The baseline conditional model (V6) received the class label once, at its input, and by the deeper layers the label was effectively "forgotten". For classes whose shape differs only subtly from normal beats, it generated an averaged normal beat regardless of the label. A classifier trained on its output scored **F1 = 0.00 on class R**. The literature calls this collapse by conditioning.
 
-**Fix (V7), three components:**
+**Fix (V7).** The plain idea: inject the label at every layer, and make the critic also guess the class. Three components:
 
-1. **FiLM modulation.** The label rescales and shifts the features in *every* generator block, instead of being fed in only once at the input, where its information got washed out.
-2. **Auxiliary classifier head in the critic (AC-GAN).** The critic also predicts the class, and the generator is rewarded when its beat is recognizable as the requested class.
-3. **Transitional conditioning.** The weight of the conditioning terms rises linearly from 0 to 1 over the first 15 epochs. The model first learns the general ECG shape from all data, then learns to separate the classes.
+1. **Label at every layer (FiLM modulation).** In *every* generator block the label rescales and shifts the features, so its information cannot wash out.
+2. **Critic also guesses the class (auxiliary classifier head, AC-GAN).** The generator is rewarded when its beat is recognizable as the requested class.
+3. **Shape first, classes later (transitional conditioning).** The weight of the conditioning terms rises linearly from 0 to 1 over the first 15 epochs. The model first learns the general ECG shape from all data, then learns to separate the classes.
 
-The generator also outputs the 3-number rhythm vector (R-R intervals: previous, next, local median) that belongs to the beat. The critic receives both the beat and its rhythm vector, and uses the class label through a projection discriminator.
+The generator also outputs the 3-number rhythm vector (R-R intervals: previous, next, local median) that belongs to the beat. The critic receives both the beat and its rhythm vector and also checks whether they fit the requested label (projection discriminator).
 
 <p align="center"><img src="figures/cgan_v7/samples_e150.png" width="70%" alt="Synthetic beats of all 8 classes generated by the final model"></p>
-<p align="center"><em>Synthetic beats from the final model, three per class (rows: N, L, R, A, V, F, /, f; blue: lead MLII, orange: lead V5).</em></p>
+<p align="center"><em>Synthetic beats from the final model, three per class (rows: N, L, R, A, V, F, /, f; blue: channel 1 (MLII), orange: channel 2 (second lead, V1 in most records)).</em></p>
 
-### 4. Ablation: which component actually helped?
+### 4. Ablation: FiLM vs auxiliary-classifier weight
 
 My hypothesis was that the auxiliary classifier would do most of the work. The ablation showed otherwise:
 
@@ -126,38 +139,56 @@ My hypothesis was that the auxiliary classifier would do most of the work. The a
 | **V7, auxiliary classifier weight 1 (final)** | **0.989 / 0.745 / 0.850** | **0.445** | **1.20** |
 | V7, auxiliary classifier weight 2 | 0.819 / 0.231 / 0.360 | 0.358 | 0.98 |
 
+The dashes for V6 mean that class R was never predicted, so precision and recall are undefined. The ratio column is the macro F1 of synthetic-only training (TSTR) divided by that of real-only training (TRTR); each row has its own real-data baseline.
+
 - **FiLM alone** brought class R back from 0 to 0.49. Carrying the label to every resolution level was the key fix.
-- **The auxiliary classifier** works as a precision/recall dial. Moderate weight gives the best result, while too much weight makes the generator less diverse and recall collapses.
+- **The auxiliary classifier weight.** Without the auxiliary classifier (FiLM only), recall on class R is high (0.767) but precision is low (0.356). A moderate weight (1) raises precision to 0.989 while keeping recall at 0.745 (best F1, 0.850). A weight of 2 lowers both precision (0.819) and recall (0.231): too strong an emphasis on class recognizability disturbs generation. The dependence is non-monotonic, with the optimum at weight 1 (see Limitations on how this weight was chosen).
 
 ### 5. Class L: a data limit, not a model limit
 
-Class L (left bundle branch block) stayed near F1 = 0, but so did the classifier trained on **real** data (TRTR F1 = 0.00). The data explains it: the L beats in training come from two patients (records 109, 207) and those in testing from two other patients (111, 214). L morphology is highly individual, so nothing learned from two people transfers to two others. Class R also has fully disjoint patients, yet it works, because its shape is consistent across people. The conclusion is that the limit here is the inter-patient variability of a class, not the generator. A random split would have hidden this completely.
+Class L (left bundle branch block) stayed near F1 = 0, but so did the classifier trained on **real** data (TRTR F1 = 0.00). The data explains it: the L beats in training come from two patients (records 109, 207) and those in testing from two other patients (111, 214). L morphology is highly individual, so what is learned from two people does not transfer to two others: a classifier trained on real L beats from two people labels 66 % of the other two people's L beats as normal (TRTR confusion matrix). Class R also has fully disjoint patients, yet it works, because its shape is consistent across people. The conclusion is that the limit here is the inter-patient variability of a class, not the generator. A random (intra-patient) split would likely have hidden this.
 
 ## Results of the final model (V7)
 
-Always tested on 48,877 real beats from 22 patients that the models never saw:
+Always tested on 48,877 real beats from 22 test recordings that the models never saw.
+
+**What to look at first:** macro F1 (rare classes count as much as common ones) and the **Hybrid vs TRTR** rows.
+
+**How to read TSTR vs TRTR.** TSTR macro F1 is above TRTR (0.445 vs 0.369), but this does **not** mean synthetic data is "better" than real data. The two training sets differ in balance: the synthetic set has exactly 5,000 beats per class, while the real training set is capped and only moderately imbalanced (N and paced 5,000 each = 17.8 %, the smallest class f 1,998 = 7.1 %; TRTR is trained with class weights). The fairer evidence of usefulness is **Hybrid vs TRTR** on the same real data, which holds at the 8-class level: accuracy rises from 0.712 to 0.734 and macro F1 from 0.369 to 0.435. At the 5 AAMI groups the hybrid set is built differently (see Limitations).
 
 | Granularity | Scenario | Accuracy | Balanced acc. | Cohen's κ | Macro F1 | Weighted F1 |
 |---|---|---|---|---|---|---|
-| 8 MIT-BIH classes | TSTR (synthetic only) | 0.652 | 0.562 | 0.335 | **0.445** | 0.678 |
+| 8 MIT-BIH classes | TSTR (synthetic only) | 0.652 | **0.562** | 0.335 | **0.445** | 0.678 |
 | | TRTR (real only) | 0.712 | 0.450 | 0.381 | 0.369 | 0.703 |
 | | Hybrid (real + synthetic) | **0.734** | 0.525 | **0.446** | 0.435 | **0.733** |
-| 5 AAMI classes | TSTR | 0.822 | 0.581 | 0.484 | 0.499 | 0.846 |
-| | TRTR | 0.785 | 0.650 | 0.448 | **0.526** | 0.830 |
+| 5 AAMI classes | TSTR | **0.822** | 0.581 | **0.484** | 0.499 | **0.846** |
+| | TRTR | 0.785 | **0.650** | 0.448 | **0.526** | 0.830 |
 | | Hybrid | 0.799 | 0.622 | 0.464 | 0.514 | 0.836 |
 
-How to read the TSTR macro F1 above TRTR (0.445 vs 0.369): it does **not** mean synthetic data is "better" than real data. The synthetic training set is class-balanced, while the real one is 73 % normal beats, and macro F1 rewards balance. The fair evidence of usefulness is **Hybrid vs TRTR** on the same real data: accuracy rises from 0.712 to 0.734 and macro F1 from 0.369 to 0.435.
+Bold = best value in each column within a granularity block. Balanced accuracy and Cohen's κ are defined in the glossary.
 
 <p align="center"><img src="figures/cgan_v7/f1_per_class.png" width="95%" alt="F1 per class in the three scenarios"></p>
 
-Per-class distribution distances between real and synthetic beats (MMD², Fréchet, DTW) are in [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv). These metrics do not rank the classes the same way, and they do not predict usefulness. Class A has the best MMD² of all classes and a low TSTR score, because it is compared with the training patients, not with the new ones.
+For scale: a macro F1 near 0.4 is low in absolute terms. Four of the eight classes (L, A, F, f) stay below 0.2 F1 in every scenario, so the averages are driven by a few classes.
+
+Statistical distances (MMD², Fréchet, DTW) measure how close synthetic beats are to the training beats. They don't predict usefulness: class A is the closest of all classes, yet a classifier trained on it does poorly on new patients. Per-class values are in [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv).
 
 ## Limitations (stated plainly)
 
-- **The gain depends on granularity.** At 8 classes the hybrid model beats real-only training. At the 5 AAMI groups it does not (macro F1 0.514 vs 0.526), because there L and R merge with N and the advantage on class R disappears.
-- **Synthetic beats stay detectable.** A deep classifier separates them from real ones with about 99 % accuracy. They complement real data; they do not replace it.
+- **The gain depends on granularity.** At 8 classes the hybrid model beats real-only training. At the 5 AAMI groups it does not (macro F1 0.514 vs 0.526). In that scenario the hybrid set received no synthetic beats for the N and Q groups and is capped at 5,000 per group (25,000 beats, against 28,094 real beats in TRTR), so it is not trained on the same real data.
+- **The Hybrid gain is not specific to V7.** The baseline V6 also improves on its TRTR (macro F1 0.447 vs 0.373), while the V7 variants with auxiliary-classifier weight 0 and 2 are below their TRTR (0.339 vs 0.346 and 0.326 vs 0.365). The gain may come largely from rebalancing the rare classes rather than from conditioning quality. The class-R result (section 4) is the clearest effect of conditioning.
+- **All numbers come from single runs.** TRTR retrained on identical real data varies between 0.346 and 0.373 macro F1, so differences of about 0.02 are within run-to-run noise. The TSTR/TRTR ratio in the ablation table divides by each row's own TRTR.
+- **The final configuration was chosen on the test patients.** The auxiliary-classifier weight 1 was chosen after seeing the results of weight 2 on the test patients (there was no separate validation set of held-out patients), so the class-R F1 of 0.85 is an optimistic, best-of-three estimate.
+- **Detectability was measured only for the unconditional model.** The two-sample CNN test (about 99 % accuracy) was run on the unconditional WGAN-GP (versions V2–V5, normal beats). The final conditional model V7 was not tested this way. Synthetic beats should be treated as a complement to real data, not a replacement.
 - **Some classes remain weak.** A/S (atrial premature beats) is a known hard case in inter-patient classification. F and f have very few examples (class f comes mostly from a single record).
 - **Not re-run for this release.** The data preparation scripts were re-run after cleanup and reproduce the thesis datasets exactly (identical class counts and R-R statistics). The training and evaluation scripts were not re-run (no trained weights, and a full run needs a GPU). The numbers above come from the original logs in `results/`.
+
+## What I would do differently
+
+- Hold out a separate validation set of patients for model selection, so the test patients are used only for the final evaluation.
+- Run several random seeds per configuration and report mean ± std instead of single runs.
+- Run the two-sample detectability test on the conditional model as well, not only on the unconditional WGAN-GP.
+- Check the split at patient level against the MIT-BIH documentation, not only at record level.
 
 ## Repository structure
 
@@ -198,7 +229,7 @@ Python, TensorFlow 2.16 / Keras, WFDB, SciPy, NeuroKit2, scikit-learn, fastdtw. 
 
 ## About this project
 
-This repository is a selected part of my master's thesis on generating synthetic ECG signals with GANs to augment minority arrhythmia classes. The thesis contains the full description of every experiment, iteration and metric. It is not published, but I am happy to share it on request.
+This repository is a selected part of my master's thesis on generating synthetic ECG signals with GANs to augment minority arrhythmia classes. The thesis contains the full description of every experiment, iteration and metric. It is not published, but I am happy to share it on request: [LinkedIn](https://www.linkedin.com/in/jakub-kojlo/).
 
 The code is my original research code. This README and the English translation of the code comments were prepared with AI assistance.
 
