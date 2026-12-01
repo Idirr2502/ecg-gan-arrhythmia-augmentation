@@ -27,7 +27,14 @@ cgan_vect_datasets ─► cgan/cgan_vect_v7_tuned.py ─► outputs/checkpoints_
                    ─► cgan/metryki.py ─► outputs/metryki_dystrybucyjne_per_klasa.csv (MMD², Fréchet, DTW)
 ```
 
-R-R features are stored raw (seconds) and z-scored with `rr_stats.npz` when loaded by the cGAN and the evaluation scripts.
+R-R features are stored raw (seconds) and z-scored with `rr_stats.npz` when loaded by the cGAN and the evaluation scripts. They are measured between consecutive annotations of the MIT-BIH `.atr` file, including non-beat markers.
+
+## Runtime notes
+
+- Run everything with `TF_USE_LEGACY_KERAS=1` (TensorFlow 2.16 + `tf-keras`): the thesis code uses the Keras 2 API (TimeGAN legacy optimizers and `.h5` checkpoints, `Sequence` with list inputs in the TSTR classifier).
+- WGAN-GP V5 and cGAN V7 training steps are compiled with XLA (`jit_compile=True`): GPU expected.
+- `spectral_diagnostics.py` and `peaks_detection.py` load the V4 generator (architecture without attention); `cnn_dyskryminator_wgan_V25.py` loads V2–V5 and skips missing checkpoints. Only V5 can be trained from this repository.
+- `metryki.py` uses its own DTW implementation when `fastdtw` is not installed (it is not a dependency).
 
 ## Modules
 

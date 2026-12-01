@@ -255,7 +255,7 @@ def run_all_tests():
         print(f"ERROR: generator weights not found ({CHECKPOINT_PATH})")
         return
 
-    print("[*] Initializing the V2 model and loading weights...")
+    print("[*] Initializing the V2-V4 generator architecture and loading weights...")
     generator = define_generator()
     generator.load_weights(CHECKPOINT_PATH)
 

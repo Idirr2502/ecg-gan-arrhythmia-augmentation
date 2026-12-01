@@ -462,7 +462,7 @@ def train():
     
     print_diagnostic(diagnostic(generator, sample_batch), "FINAL")
     print(f"\n[V5] Saved final weights to {CKPT_DIR}/gen_final.weights.h5")
-    print(f"[V5] To evaluate, set in cnn_discriminator.py:")
+    print(f"[V5] To evaluate, use wgan_gp/cnn_dyskryminator_wgan_V25.py (originally cnn_discriminator.py) with:")
     print(f"     CKPT_DIR = '{CKPT_DIR}'")
     print(f"     GEN_CHECKPOINT = 'gen_final.weights.h5'")
 

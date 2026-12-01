@@ -86,7 +86,7 @@ def load_real_signals(ds_path, n_total):
     samples = list(ds.take(n_total).as_numpy_iterator())
     return np.stack(samples, axis=0).astype(np.float32)
 
-# ========= GENERATORY (dwie architektury) =========
+# ========= GENERATORS (two architectures) =========
 def define_generator_plain():
     """V2-V4: Sequential, without attention (as in train_wgan_v4)."""
     base_steps = SEQ_LEN // 16

@@ -123,7 +123,7 @@ Bazowa wersja V2 miała już straty widmową i krawędzi segmentu (boundary). V3
 
 1. **Etykieta w każdej warstwie (modulacja FiLM).** W *każdym* bloku generatora etykieta skaluje i przesuwa cechy, więc jej informacja nie może się rozmyć.
 2. **Krytyk też zgaduje klasę (pomocnicza głowica klasyfikatora, AC-GAN).** Generator jest nagradzany, gdy jego uderzenie da się rozpoznać jako żądaną klasę.
-3. **Najpierw kształt, potem klasy (transitional conditioning).** Waga składników warunkujących rośnie liniowo od 0 do 1 przez pierwsze 15 epok. Model najpierw uczy się ogólnego kształtu EKG ze wszystkich danych, a potem rozróżniania klas.
+3. **Najpierw kształt, potem klasy (transitional conditioning).** Waga składników warunkujących rośnie liniowo od 0 do 1 przez pierwsze 15 epok. Model najpierw uczy się ogólnego kształtu EKG ze wszystkich danych, a potem rozróżniania klas. W ostatniej zachowanej wersji skryptu treningowego rozgrzewka obejmuje człony pomocniczego klasyfikatora.
 
 Generator zwraca też 3-liczbowy wektor rytmu (odstępy R-R: poprzedni, następny, lokalna mediana) należący do uderzenia. Krytyk dostaje zarówno uderzenie, jak i jego wektor rytmu, i sprawdza też, czy pasują do żądanej etykiety (projection discriminator).
 
@@ -175,19 +175,35 @@ Dla skali: macro F1 w okolicy 0,4 to w liczbach bezwzględnych mało. Cztery z o
 
 Odległości statystyczne (MMD², Fréchet, DTW) mierzą, jak bliskie są uderzenia syntetyczne uderzeniom treningowym. Nie przewidują użyteczności: klasa A jest najbliżej ze wszystkich klas według MMD², a mimo to klasyfikator trenowany na niej słabo radzi sobie u nowych pacjentów. Wartości dla każdej klasy są w [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv).
 
+Oryginalne logi, z których pochodzą tabele:
+
+| Folder / plik | Konfiguracja |
+|---|---|
+| `results/tstr_evaluation_v6_vect/` | V6 bazowy |
+| `results/tstr_evaluation_v7abl_vect/` | V7, waga pomocniczego klasyfikatora 0 (tylko FiLM) |
+| `results/tstr_evaluation_v7_vect/` | V7, waga pomocniczego klasyfikatora 2 |
+| `results/tstr_evaluation_v7tun_vect/` | V7, waga pomocniczego klasyfikatora 1 (końcowy) |
+| `results/cnn_fooling_wszystkie_wersje.csv` | Dwupróbkowy test CNN, V2–V5 |
+| `results/metryki_dystrybucyjne_per_klasa.csv` | Metryki rozkładów |
+| `results/cgan_vect_datasets/dataset.log` | Budowa zbioru danych |
+
 ## Ograniczenia (wprost)
 
 - **Zysk zależy od szczegółowości.** Na 8 klasach model hybrydowy wygrywa z treningiem tylko na danych rzeczywistych. Na 5 grupach AAMI nie (macro F1 0,514 vs 0,526). W tym scenariuszu zbiór hybrydowy nie dostał syntetycznych uderzeń dla grup N i Q i jest ograniczony do 5000 na grupę (25 000 uderzeń wobec 28 094 rzeczywistych uderzeń w TRTR), więc nie jest trenowany na tych samych danych rzeczywistych.
-- **Zysk Hybrid nie jest spójny między generatorami.** Podobnie jak końcowy V7 (macro F1 0,435 vs 0,369), bazowy V6 poprawia swój TRTR (0,447 vs 0,373), a warianty V7 z wagą pomocniczego klasyfikatora 0 i 2 nie dają zysku względem swojego TRTR (0,339 vs 0,346 oraz 0,326 vs 0,365). Dlatego zysku Hybrid nie można przypisać jakości warunkowania, a przy pojedynczych przebiegach jego źródło jest niepewne. Najwyraźniejszym efektem warunkowania jest wynik w klasie R (sekcja 4).
+- **Zysk Hybrid nie jest spójny między generatorami.** Podobnie jak końcowy V7 (macro F1 0,435 vs 0,369), bazowy V6 poprawia swój TRTR (0,447 vs 0,373), a warianty V7 z wagą pomocniczego klasyfikatora 0 i 2 nie dają zysku względem swojego TRTR (0,339 vs 0,346 oraz 0,326 vs 0,365). Dlatego zysku Hybrid nie można przypisać jakości warunkowania, a przy pojedynczych przebiegach jego źródło jest niepewne. Brakuje też dopasowanej próby kontrolnej, która wyrównywałaby same dane rzeczywiste, więc porównanie dotyczy przepisów treningowych. Sama klasa R odpowiada za około 83 % różnicy macro F1 na 8 klasach między Hybrid a TRTR. Najwyraźniejszym efektem warunkowania jest wynik w klasie R (sekcja 4).
 - **Wszystkie liczby pochodzą z pojedynczych przebiegów.** TRTR trenowany ponownie na identycznych danych rzeczywistych waha się od 0,346 do 0,373 macro F1, więc różnice rzędu 0,02 mieszczą się w szumie między przebiegami. Stosunek TSTR/TRTR w tabeli ablacji dzieli przez własny TRTR każdego wiersza.
 - **Konfigurację końcową wybrano na pacjentach testowych.** Wagę pomocniczego klasyfikatora 1 wybrałem po zobaczeniu wyników wagi 2 na pacjentach testowych (nie było osobnego zbioru walidacyjnego z wydzielonymi pacjentami), więc F1 0,85 w klasie R to optymistyczna estymacja, najlepsza z trzech.
 - **Wykrywalność zmierzono tylko dla modelu bezwarunkowego.** Dwupróbkowy test CNN (dokładność około 99 %) przeprowadzono na bezwarunkowym WGAN-GP (wersje V2–V5, uderzenia prawidłowe). Końcowego modelu warunkowego V7 nie testowano w ten sposób. Syntetyczne uderzenia należy traktować jako uzupełnienie danych rzeczywistych, a nie ich zamiennik.
 - **Niektóre klasy pozostają słabe.** A/S (przedwczesne pobudzenia przedsionkowe) to znany trudny przypadek w klasyfikacji międzypacjentowej. F i f mają bardzo mało przykładów (klasa f pochodzi głównie z jednego zapisu).
-- **Nie uruchamiane ponownie na potrzeby publikacji.** Skrypty przygotowania danych uruchomiłem ponownie po uporządkowaniu i dokładnie odtwarzają zbiory z pracy (identyczne liczności klas i statystyki R-R). Skryptów treningu i ewaluacji nie uruchamiałem ponownie (brak wytrenowanych wag, a pełny przebieg wymaga GPU). Powyższe liczby pochodzą z oryginalnych logów w `results/`.
+- **Cechy R-R uwzględniają adnotacje niebędące uderzeniami.** Cechy R-R są mierzone między kolejnymi adnotacjami z pliku adnotacji MIT-BIH, także tymi, które nie oznaczają uderzeń (np. znaczniki zmiany rytmu lub szumu). Dotyczy to 4,21 % uderzeń w 8 klasach (4431 ze 105 367), a 470 z nich dostaje sztucznie krótki poprzedni odstęp R-R (< 0,25 s).
+- **Wartości MMD² są orientacyjne.** Implementacja MMD² dobiera szerokość jądra (heurystyka mediany) osobno dla każdego z trzech składników, więc wartości MMD² należy traktować jako orientacyjne.
+- **Co sprawdzono na potrzeby publikacji, a czego nie uruchamiano ponownie.** Skrypty przygotowania danych uruchomiłem ponownie po uporządkowaniu i dokładnie odtwarzają zbiory z pracy (identyczne liczności klas i statystyki R-R). Każdy model (TimeGAN, WGAN-GP V5, cGAN V7, klasyfikator TSTR) przeszedł test dymny (smoke test) w opisanym środowisku: zbudowany i uruchomiony na jeden krok treningu na losowych danych. Pełnego treningu i ewaluacji nie uruchamiałem ponownie (brak wytrenowanych wag, a pełny przebieg wymaga GPU). Powyższe liczby pochodzą z oryginalnych logów w `results/`.
 
 ## Co zrobiłbym inaczej
 
 - Wydzieliłbym osobny zbiór walidacyjny pacjentów do wyboru modelu, tak aby pacjenci testowi służyli tylko do końcowej ewaluacji.
+- Pacjentów walidacyjnych do wczesnego zatrzymania (early stopping) klasyfikatora wydzieliłbym przed augmentacją. W kodzie z pracy zbiór walidacyjny do wczesnego zatrzymania był losowany ze zbioru treningowego po augmentacji, więc augmentowane kopie tego samego uderzenia mogą trafić zarówno do treningu, jak i do walidacji.
+- Liczyłbym odstępy R-R tylko między adnotacjami uderzeń.
 - Uruchamiałbym każdą konfigurację z kilkoma ziarnami losowymi i podawał średnią ± odchylenie standardowe zamiast pojedynczych przebiegów.
 - Przeprowadziłbym dwupróbkowy test wykrywalności także dla modelu warunkowego, nie tylko dla bezwarunkowego WGAN-GP.
 - Sprawdziłbym podział na poziomie pacjentów z dokumentacją MIT-BIH, a nie tylko na poziomie zapisów.
@@ -208,7 +224,12 @@ tests/              Sprawdzenie kompilacji każdego skryptu
 
 Wymagania: Python 3.10–3.12 i [uv](https://docs.astral.sh/uv/). Wszystkie polecenia uruchamia się z katalogu głównego repozytorium.
 
+Wszystkie skrypty uruchamiano ze starszym API Keras 2 (legacy; TensorFlow 2.16 + `tf-keras`), więc przed uruchomieniem dowolnego skryptu ustaw `TF_USE_LEGACY_KERAS=1` (w Windows/PowerShell: `$env:TF_USE_LEGACY_KERAS=1`). Bez tego TimeGAN i ewaluacja TSTR nie działają pod Keras 3.
+
+Skrypty treningowe WGAN-GP V5 i warunkowego GAN-a używają kompilacji XLA (`jit_compile=True`) i są przeznaczone na GPU. Na CPU kompilacja pierwszego kroku treningu może trwać kilkadziesiąt minut. Skrypty przygotowania danych działają bez problemu na CPU.
+
 ```bash
+export TF_USE_LEGACY_KERAS=1                             # Windows/PowerShell: $env:TF_USE_LEGACY_KERAS=1
 uv sync                                                  # CPU; dla GPU NVIDIA: uv sync --extra gpu
 uv run python data_preparation/download_mitdb.py         # ~90 MB z PhysioNet
 uv run python data_preparation/dataset_cgan_vect.py      # zbiór 8 klas + cechy R-R (~3 min na CPU)
@@ -223,11 +244,13 @@ uv run python timegan/train_timegan.py                   # Eksperyment A (długo
 uv run pytest                                            # sprawdzenie kompilacji wszystkich skryptów
 ```
 
+Skrypty diagnostyczne `wgan_gp/spectral_diagnostics.py` i `wgan_gp/peaks_detection.py` wczytują generator V4 (wcześniejszą architekturę bez self-attention; jego skrypt treningowy nie jest dołączony). `wgan_gp/cnn_dyskryminator_wgan_V25.py` ocenia checkpointy V2–V5 i pomija brakujące. Zostawiłem je jako narzędzia, które wytworzyły wykresy i tabele z pracy.
+
 Niektóre skrypty zawierają obejście problemu CUDA (`ptxas`) na uczelnianym klastrze A100. Dodaje ono tylko ścieżki bibliotek, jeśli istnieją, i na innych maszynach nic nie robi.
 
 ## Technologie i moc obliczeniowa
 
-Python, TensorFlow 2.16 / Keras, WFDB, SciPy, NeuroKit2, scikit-learn, fastdtw. Trening odbywał się na węźle uczelnianego klastra (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). Modele konwolucyjne trenowały się około 1 godziny na wariant (150 epok w przypadku warunkowego GAN-a). TimeGAN potrzebował 8,5–12,8 godziny na przebieg.
+Python, TensorFlow 2.16 z `tf-keras` (starsze API Keras 2, legacy), WFDB, SciPy, NeuroKit2, scikit-learn. Trening odbywał się na węźle uczelnianego klastra (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). Modele konwolucyjne trenowały się około 1 godziny na wariant (150 epok w przypadku warunkowego GAN-a). TimeGAN potrzebował 8,5–12,8 godziny na przebieg.
 
 ## O projekcie
 

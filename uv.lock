@@ -407,7 +407,6 @@ name = "ecg-gan-arrhythmia-augmentation"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "fastdtw" },
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "neurokit2" },
@@ -415,6 +414,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "tensorflow" },
+    { name = "tf-keras" },
     { name = "tqdm" },
     { name = "wfdb" },
 ]
@@ -431,7 +431,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastdtw", specifier = "==0.3.4" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "neurokit2", specifier = "==0.2.12" },
     { name = "pandas", specifier = ">=2.0,<3" },
@@ -439,6 +438,7 @@ requires-dist = [
     { name = "scipy", specifier = "==1.15.3" },
     { name = "tensorflow", specifier = "==2.16.1" },
     { name = "tensorflow", extras = ["and-cuda"], marker = "extra == 'gpu'", specifier = "==2.16.1" },
+    { name = "tf-keras", specifier = "==2.16.0" },
     { name = "tqdm", specifier = ">=4.66" },
     { name = "wfdb", specifier = "==4.3.0" },
 ]
@@ -458,15 +458,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/85/ac/f882fe3234606340c
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/7d/0fb19ccdf794c448141461180d5992c50402f69f8515a801bfac7ad65f45/exceptiongroup-1.3.2-py3-none-any.whl", hash = "sha256:41c6a70dfec22050d3d8b43386b059a4dc0bca3f3d40a40971cb206fff1785af", size = 16854, upload-time = "2026-11-19T22:10:15.746Z" },
 ]
-
-[[package]]
-name = "fastdtw"
-version = "0.3.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/99/43/30f2d8db076f216b15c10db663b46e22d1750b1ebacd7af6e62b83d6ab98/fastdtw-0.3.4.tar.gz", hash = "sha256:2350fa6ec36bcad186eaf81f46eff35181baf04e324f522de8aeb43d0243f64f", size = 133402, upload-time = "2019-10-07T16:02:29.982Z" }
 
 [[package]]
 name = "flatbuffers"
@@ -2140,6 +2131,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/46/79/cf31d7a93a8fdc6aa0fbb665be84426a8c5a557d9240b6239e9e11e35fc5/termcolor-3.3.0.tar.gz", hash = "sha256:348871ca648ec6a9a983a13ab626c0acce02f515b9e1983332b17af7979521c5", size = 14434, upload-time = "2025-12-29T12:55:21.882Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/33/d1/8bb87d21e9aeb323cc03034f5eaf2c8f69841e40e4853c2627edf8111ed3/termcolor-3.3.0-py3-none-any.whl", hash = "sha256:cf642efadaf0a8ebbbf4bc7a31cec2f9b5f21a9f726f4ccbb08192c9c26f43a5", size = 7734, upload-time = "2025-12-29T12:55:20.718Z" },
+]
+
+[[package]]
+name = "tf-keras"
+version = "2.16.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "tensorflow" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7c/63/59a4aee62ea8999850e4b3b5d94b60fe280ca93de60d0e2958066e24d6a7/tf_keras-2.16.0.tar.gz", hash = "sha256:db53891f1ac98197c2acced98cdca8c06ba8255655a6cb7eb95ed49676118280", size = 1259784, upload-time = "2024-03-09T02:28:18.742Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/75/aa/cf09f8956d4f276f655b13674e15d8d6015fd832f9689aa9ff2a515781ab/tf_keras-2.16.0-py3-none-any.whl", hash = "sha256:b2ad0541fa7d9e92c4b7a1b96593377afb58aaff374299a6ca6be1a42f51d899", size = 1724695, upload-time = "2024-03-09T02:28:15.99Z" },
 ]
 
 [[package]]

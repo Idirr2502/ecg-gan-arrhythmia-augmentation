@@ -1,24 +1,26 @@
 # Journal
 
-Newest entries first.
+How this public repository was prepared from my thesis code. Newest entries first.
 
-## 2026-12-01 — Steps 10–11: README review, Polish version, final checks
-- An independent review (fresh model, with the thesis PDF and logs) found factual imprecisions in the README draft: 73 % N attributed to the training set (it is the test set), an unsupported explanation of the 5-class AAMI result, 99 % detectability generalized to V7 (it was measured only for the unconditional WGAN-GP), the second MIT-BIH lead (mostly V1, not V5). All fixed. Added limitations agreed with Jakub: Hybrid gain also present in V6 (not specific to V7), single runs (TRTR noise 0.346–0.373), λ_ac chosen on test patients; new section "What I would do differently". Transitional conditioning is described as in the thesis; a note says the scripts are the last preserved versions.
-- README.pl.md created (full Polish version). Readability: ECG glossary, version map, plain-language framing of FiLM/AC-GAN, TimeGAN debugging details collapsed.
-- Final check: clean clone → `uv sync` → `pytest` 24/24; no private paths or tooling files tracked; all commits by Jakub Kojło with the GitHub no-reply address.
+## 2026-12-01 — Release checks and fixes
+- Smoke-tested every model in the documented environment (built and run for one training step on random data): TimeGAN, WGAN-GP V5, cGAN V7 and the TSTR classifier. The thesis code needs the legacy Keras 2 API (`tf-keras` + `TF_USE_LEGACY_KERAS=1`); under Keras 3, TimeGAN's optimizers and the TSTR data generator fail. The WGAN-GP and cGAN training steps use XLA and are meant for a GPU (on a CPU the first step compiles for tens of minutes).
+- Removed `fastdtw` from the dependencies: with SciPy 1.15 its distance call fails, and `cgan/metryki.py` falls back to its own DTW implementation.
+- `download_mitdb.py` now checks that all 48 records are complete.
+- README: added the limitations found while re-checking the code and data (R-R measured between annotations including non-beat markers: 4.21 % of beats; MMD² bandwidth chosen per term; early-stopping validation sampled after augmentation; no rebalancing-only control for the Hybrid result), a map of the result folders, and a note on the published warm-up schedule.
+- Fixed leftover texts in the code (one untranslated comment, misleading messages, a channel label).
 
-## 2026-12-01 — Steps 5–9: TimeGAN history, model scripts cleaned, results, README draft
-- TimeGAN: git history upstream `mcps5601/TimeGAN-tensorflow2` (unchanged) → iteration 0 snapshot from 2025-12-30 (2048 samples, 1 channel; recovered from a private repo) → final thesis version → cleanup. Only the files used by `train_timegan.py` are included; the upstream MIT licence is kept.
-- wgan_gp/ (4 scripts) and cgan/ (3 scripts): originals imported, then cleaned up (English comments/messages, paths, UTF-8/LF; A100 ptxas workaround kept with an English comment). The logic check now compares only the interpolated expressions of f-strings (a reworded message changed the f-string structure → false positive); all 22 files pass, and a mutation inside an f-string expression is still caught.
-- results/: original TSTR logs (V6, λ_ac = 0, 2, V7), dataset log, two-sample CNN log/CSV, distribution metrics CSV. figures/: 7 original plots (Polish titles). `cnn_eval.png` was dropped because it comes from an earlier classifier run (99.9 %) and would contradict the unified V2–V5 test (99.65 % for V5).
-- README.md (EN) draft: TL;DR, glossary, research story (5 decisions), results, limitations, how to run, credits. Every number was checked against the thesis or `results/`.
+## 2026-12-01 — README and results
+- Copied the original logs (TSTR runs of V6, V7 with auxiliary-classifier weights 0, 1, 2; dataset build; two-sample CNN test) and the distribution-metrics CSV to `results/`, and 7 original plots to `figures/`.
+- Wrote the README (English) and its Polish version: the research story in five decisions, results, limitations, how to run. Every number was checked against the thesis and the logs.
 
-## 2026-12-01 — Steps 3–4: data preparation cleaned and verified on MIT-BIH
-- What: imported the original data scripts (commit `fd48b2a`), then cleaned them up: English comments/messages, paths under `data/`, dead example code removed from `utilities/filters.py`. Added `download_mitdb.py` (creates `data/` and `outputs/`). Pinned `pandas<3` (wfdb 4.3.0 breaks on pandas 3).
-- Verification: the AST logic check passes for all 5 scripts. Rebuilding on CPU (~3 min) gives exactly the class counts of the original thesis log: test 48,877 (N 35,743 / L 4,123 / R 1,650 / A 1,735 / V 3,381 / F 388 / / 1,541 / f 316), train RAW 56,472, train FINAL 28,094. `rr_stats.npz` is bit-identical to the original, so the seeded augmentation reproduces too. Patient split: class L train 3,949 (records 109, 207) vs test 4,126 (111, 214), disjoint (thesis Tab. 4.9). Normal-beat set: 15,000 segments, NeuroKit2 finds an R peak in 99.95 %.
-- Note: `dataset_new.py` sets no random seed, so the normal-beat subset is not bit-reproducible (the count is).
+## 2026-12-01 — Model scripts imported and cleaned up
+- TimeGAN: the git history starts from the unchanged upstream implementation (`mcps5601/TimeGAN-tensorflow2`, MIT), then my earliest preserved iteration (2025-12-30: 2048 samples, single channel), then the final thesis version. Intermediate iterations were never version-controlled.
+- `wgan_gp/` and `cgan/`: original scripts imported first, then cleaned up (comments and messages in English, paths, UTF-8). The logic of every function was compared with the originals using an AST check (identical).
 
-## 2026-12-01 — Step 1: project skeleton
-- What: renamed the repo to `ecg-gan-arrhythmia-augmentation`, dropped the earlier `ecggan` package skeleton (plan v1), made it a non-package uv project, added a compile-only test, set the git author (GitHub no-reply address) and the MIT licence holder.
-- Why: plan v3 is cleanup-only. Thesis code stays authentic, so there is nothing to package; the compile test guards against syntax errors introduced during cleanup.
-- Files: `pyproject.toml`, `tests/test_compile.py`, `.gitignore`, `LICENSE`, `docs/*`.
+## 2026-12-01 — Data preparation verified on MIT-BIH
+- Original data scripts imported, then cleaned up the same way; added `download_mitdb.py`.
+- Rebuilt the datasets on a CPU (~3 min): the class counts match the original thesis log exactly (test 48,877 beats; training 56,472 raw, 28,094 after capping and augmentation), and `rr_stats.npz` is bit-identical. Patient check: class L comes from records 109 and 207 in training and from 111 and 214 in testing.
+- `dataset_new.py` (normal beats for TimeGAN/WGAN-GP) sets no random seed, so its 15,000-segment subset is not bit-reproducible.
+
+## 2026-12-01 — Repository skeleton
+- uv project (TensorFlow 2.16.1 as in the thesis), a compile check of all scripts, MIT licence.

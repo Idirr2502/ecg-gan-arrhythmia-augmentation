@@ -120,7 +120,7 @@ def plot_class_samples(segments, labels, allowed_labels):
     
     for idx, (cls_name, seg) in enumerate(samples_to_plot.items()):
         axs[idx].plot(time_axis, seg[:, 0], label='MLII (Ch0)', linewidth=1.2)
-        axs[idx].plot(time_axis, seg[:, 1], label='V5 (Ch1)', alpha=0.7, linewidth=1.2)
+        axs[idx].plot(time_axis, seg[:, 1], label='Ch1 (second lead)', alpha=0.7, linewidth=1.2)
         
         axs[idx].axhline(0, color='r', linestyle='--', alpha=0.5, label='Isoline (0)')
         axs[idx].axvline(x=SAMPLES_BEFORE_R/sampling_rate, color='g', linestyle=':', alpha=0.5, label='QRS centre')

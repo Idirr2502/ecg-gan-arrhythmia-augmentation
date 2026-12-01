@@ -123,7 +123,7 @@ The V2 baseline already had spectral and segment-edge (boundary) losses. V3 tune
 
 1. **Label at every layer (FiLM modulation).** In *every* generator block the label rescales and shifts the features, so its information cannot wash out.
 2. **Critic also guesses the class (auxiliary classifier head, AC-GAN).** The generator is rewarded when its beat is recognizable as the requested class.
-3. **Shape first, classes later (transitional conditioning).** The weight of the conditioning terms rises linearly from 0 to 1 over the first 15 epochs. The model first learns the general ECG shape from all data, then learns to separate the classes.
+3. **Shape first, classes later (transitional conditioning).** The weight of the conditioning terms rises linearly from 0 to 1 over the first 15 epochs. The model first learns the general ECG shape from all data, then learns to separate the classes. In the last preserved training script the warm-up scales the auxiliary-classifier terms.
 
 The generator also outputs the 3-number rhythm vector (R-R intervals: previous, next, local median) that belongs to the beat. The critic receives both the beat and its rhythm vector and also checks whether they fit the requested label (projection discriminator).
 
@@ -175,19 +175,35 @@ For scale: a macro F1 near 0.4 is low in absolute terms. Four of the eight class
 
 Statistical distances (MMD², Fréchet, DTW) measure how close synthetic beats are to the training beats. They don't predict usefulness: class A is the closest of all classes by MMD², yet a classifier trained on it does poorly on new patients. Per-class values are in [`results/metryki_dystrybucyjne_per_klasa.csv`](results/metryki_dystrybucyjne_per_klasa.csv).
 
+Original logs behind the tables:
+
+| Folder / file | Configuration |
+|---|---|
+| `results/tstr_evaluation_v6_vect/` | V6 baseline |
+| `results/tstr_evaluation_v7abl_vect/` | V7, auxiliary-classifier weight 0 (FiLM only) |
+| `results/tstr_evaluation_v7_vect/` | V7, auxiliary-classifier weight 2 |
+| `results/tstr_evaluation_v7tun_vect/` | V7, auxiliary-classifier weight 1 (final) |
+| `results/cnn_fooling_wszystkie_wersje.csv` | Two-sample CNN test, V2–V5 |
+| `results/metryki_dystrybucyjne_per_klasa.csv` | Distribution metrics |
+| `results/cgan_vect_datasets/dataset.log` | Dataset build |
+
 ## Limitations (stated plainly)
 
 - **The gain depends on granularity.** At 8 classes the hybrid model beats real-only training. At the 5 AAMI groups it does not (macro F1 0.514 vs 0.526). In that scenario the hybrid set received no synthetic beats for the N and Q groups and is capped at 5,000 per group (25,000 beats, against 28,094 real beats in TRTR), so it is not trained on the same real data.
-- **The Hybrid gain is not consistent across generators.** Like the final V7 (macro F1 0.435 vs 0.369), the baseline V6 improves on its TRTR (0.447 vs 0.373), while the V7 variants with auxiliary-classifier weight 0 and 2 show no gain over their TRTR (0.339 vs 0.346 and 0.326 vs 0.365). So the Hybrid gain cannot be attributed to conditioning quality, and with single runs its source is uncertain. The class-R result (section 4) is the clearest effect of conditioning.
+- **The Hybrid gain is not consistent across generators.** Like the final V7 (macro F1 0.435 vs 0.369), the baseline V6 improves on its TRTR (0.447 vs 0.373), while the V7 variants with auxiliary-classifier weight 0 and 2 show no gain over their TRTR (0.339 vs 0.346 and 0.326 vs 0.365). So the Hybrid gain cannot be attributed to conditioning quality, and with single runs its source is uncertain. There is also no matched control that rebalances the real data alone, so the comparison is between training recipes. Class R alone accounts for about 83 % of the 8-class macro F1 difference between Hybrid and TRTR. The class-R result (section 4) is the clearest effect of conditioning.
 - **All numbers come from single runs.** TRTR retrained on identical real data varies between 0.346 and 0.373 macro F1, so differences of about 0.02 are within run-to-run noise. The TSTR/TRTR ratio in the ablation table divides by each row's own TRTR.
 - **The final configuration was chosen on the test patients.** The auxiliary-classifier weight 1 was chosen after seeing the results of weight 2 on the test patients (there was no separate validation set of held-out patients), so the class-R F1 of 0.85 is an optimistic, best-of-three estimate.
 - **Detectability was measured only for the unconditional model.** The two-sample CNN test (about 99 % accuracy) was run on the unconditional WGAN-GP (versions V2–V5, normal beats). The final conditional model V7 was not tested this way. Synthetic beats should be treated as a complement to real data, not a replacement.
 - **Some classes remain weak.** A/S (atrial premature beats) is a known hard case in inter-patient classification. F and f have very few examples (class f comes mostly from a single record).
-- **Not re-run for this release.** The data preparation scripts were re-run after cleanup and reproduce the thesis datasets exactly (identical class counts and R-R statistics). The training and evaluation scripts were not re-run (no trained weights, and a full run needs a GPU). The numbers above come from the original logs in `results/`.
+- **R-R features include non-beat annotations.** R-R features are measured between consecutive annotations of the MIT-BIH annotation file, including non-beat annotations (e.g. rhythm-change or noise markers). This affects 4.21 % of the beats in the 8 classes (4,431 of 105,367), and 470 of them get an artificially short previous R-R interval (< 0.25 s).
+- **MMD² values are indicative.** The MMD² implementation chooses the kernel bandwidth (median heuristic) separately for each of its three terms, so the MMD² values should be treated as indicative.
+- **Verified for this release, and what was not re-run.** The data preparation scripts were re-run after cleanup and reproduce the thesis datasets exactly (identical class counts and R-R statistics). Every model (TimeGAN, WGAN-GP V5, cGAN V7, the TSTR classifier) was smoke-tested in the documented environment: built and run for one training step on random data. Full training and evaluation were not re-run (no trained weights, and a full run needs a GPU). The numbers above come from the original logs in `results/`.
 
 ## What I would do differently
 
 - Hold out a separate validation set of patients for model selection, so the test patients are used only for the final evaluation.
+- Set validation patients aside before augmentation for the classifier's early stopping. In the thesis code the early-stopping validation set was sampled from the augmented training set, so augmented copies of the same beat can land in both training and validation.
+- Compute R-R intervals only between beat annotations.
 - Run several random seeds per configuration and report mean ± std instead of single runs.
 - Run the two-sample detectability test on the conditional model as well, not only on the unconditional WGAN-GP.
 - Check the split at patient level against the MIT-BIH documentation, not only at record level.
@@ -208,7 +224,12 @@ tests/              Compile check for every script
 
 Requirements: Python 3.10–3.12 and [uv](https://docs.astral.sh/uv/). All commands are run from the repository root.
 
+All scripts were run with the legacy Keras 2 API (TensorFlow 2.16 + `tf-keras`), so set `TF_USE_LEGACY_KERAS=1` before running any script (on Windows/PowerShell: `$env:TF_USE_LEGACY_KERAS=1`). Without it, TimeGAN and the TSTR evaluation fail under Keras 3.
+
+The training scripts for WGAN-GP V5 and the conditional GAN use XLA compilation (`jit_compile=True`) and are meant for a GPU. On a CPU the first training step can take tens of minutes to compile. The data-preparation scripts run fine on a CPU.
+
 ```bash
+export TF_USE_LEGACY_KERAS=1                             # Windows/PowerShell: $env:TF_USE_LEGACY_KERAS=1
 uv sync                                                  # CPU; for NVIDIA GPUs: uv sync --extra gpu
 uv run python data_preparation/download_mitdb.py         # ~90 MB from PhysioNet
 uv run python data_preparation/dataset_cgan_vect.py      # 8-class dataset + R-R features (~3 min on CPU)
@@ -223,11 +244,13 @@ uv run python timegan/train_timegan.py                   # Experiment A (long: h
 uv run pytest                                            # compile check of all scripts
 ```
 
+The diagnostic scripts `wgan_gp/spectral_diagnostics.py` and `wgan_gp/peaks_detection.py` load the V4 generator (an earlier architecture without self-attention; its training script is not included). `wgan_gp/cnn_dyskryminator_wgan_V25.py` evaluates V2–V5 checkpoints and skips missing ones. They were kept as the tools that produced the thesis figures and tables.
+
 Some scripts contain a workaround for a CUDA (`ptxas`) issue on the university A100 cluster. It only adds library paths when they exist and does nothing on other machines.
 
 ## Tech stack and compute
 
-Python, TensorFlow 2.16 / Keras, WFDB, SciPy, NeuroKit2, scikit-learn, fastdtw. Training ran on a university cluster node (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). The convolutional models trained in about 1 hour per variant (150 epochs for the conditional GAN). TimeGAN took 8.5–12.8 hours per run.
+Python, TensorFlow 2.16 with `tf-keras` (legacy Keras 2 API), WFDB, SciPy, NeuroKit2, scikit-learn. Training ran on a university cluster node (AMD EPYC 7643, 180 GB RAM, NVIDIA A100 80 GB). The convolutional models trained in about 1 hour per variant (150 epochs for the conditional GAN). TimeGAN took 8.5–12.8 hours per run.
 
 ## About this project
 

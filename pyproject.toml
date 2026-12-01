@@ -7,11 +7,11 @@ license = { file = "LICENSE" }
 requires-python = ">=3.10,<3.13"
 dependencies = [
     "tensorflow==2.16.1",
+    "tf-keras==2.16.0",  # legacy Keras 2 API used by the thesis code (TF_USE_LEGACY_KERAS=1)
     "wfdb==4.3.0",
     "scipy==1.15.3",
     "neurokit2==0.2.12",  # 0.2.13 requires numpy>=2, incompatible with TF 2.16.1
     "scikit-learn==1.7.2",
-    "fastdtw==0.3.4",
     "matplotlib>=3.8",
     "pandas>=2.0,<3",  # wfdb 4.3.0 is not compatible with pandas 3
     "tqdm>=4.66",
