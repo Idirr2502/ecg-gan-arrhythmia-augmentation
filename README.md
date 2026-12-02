@@ -4,6 +4,8 @@
 
 Code from my master's thesis: generative models that create realistic, single-heartbeat ECG signals on demand, with the goal of filling the gaps that rare arrhythmias leave in training data for heartbeat classifiers.
 
+Thesis title: *Using GANs to generate medical "deepfake" data for beneficial purposes* (Polish original: „Zastosowanie sieci GAN do generowania danych medycznych typu »deepfake« ale z pozytywnym przeznaczeniem”). Military University of Technology (Wojskowa Akademia Techniczna), Warsaw, MSc in Computer Science (Data Analysis), defended in September 2026.
+
 ## TL;DR
 
 - **Problem.** Heartbeat classifiers learn the common cases well and the rare ones badly, because rare arrhythmias are rare in the data. Real patient ECGs are also hard to collect and share. Can a model *generate* realistic beats of a chosen type to fill these gaps?
@@ -278,7 +280,7 @@ The code is my original research code. This README and the English translation o
 ## Credits and references
 
 - **Data:** MIT-BIH Arrhythmia Database, Moody & Mark (2001), via PhysioNet ([physionet.org/content/mitdb](https://physionet.org/content/mitdb/)), Open Data Commons Attribution License v1.0. Goldberger et al., *PhysioBank, PhysioToolkit, and PhysioNet*, Circulation 2000.
-- **TimeGAN:** Yoon, Jarrett & van der Schaar, *Time-series Generative Adversarial Networks*, NeurIPS 2019. TensorFlow 2 implementation by [mcps5601/TimeGAN-tensorflow2](https://github.com/mcps5601/TimeGAN-tensorflow2) (MIT License, see `timegan/TimeGAN_tensorflow2/LICENSE`). This repository contains my modified version.
+- **TimeGAN:** Yoon, Jarrett & van der Schaar, *Time-series Generative Adversarial Networks*, NeurIPS 2019. TensorFlow 2 implementation by [mcps5601/TimeGAN-tensorflow2](https://github.com/mcps5601/TimeGAN-tensorflow2) (MIT License, see `timegan/TimeGAN_tensorflow2/LICENSE`). In `timegan/TimeGAN_tensorflow2/`, `layer_norm_module.py`, `model_utils.py` and the `__init__.py` files are the upstream files unchanged (git history: commit `d5ff503`); `timegan.py` and the five network modules (embedder, recovery, generator, supervisor, discriminator) are upstream files modified by me, and `timegan/train_timegan.py` is my own.
 - **Methods:** WGAN-GP (Gulrajani et al., 2017); SAGAN self-attention (Zhang et al., 2019); feature matching (Salimans et al., 2016); conditional GAN (Mirza & Osindero, 2014); FiLM (Perez et al., 2018); AC-GAN (Odena et al., 2017); projection discriminator (Miyato & Koyama, 2018); transitional conditioning (Shahbazi et al., 2022); checkerboard artifacts (Odena et al., 2016).
 
 ## License

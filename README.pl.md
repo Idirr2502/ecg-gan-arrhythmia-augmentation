@@ -4,6 +4,8 @@
 
 Kod z mojej pracy magisterskiej. Modele generatywne tworzą na żądanie realistyczne pojedyncze pobudzenia EKG wskazanej klasy, którymi można uzupełnić rzadkie klasy arytmii w danych treningowych klasyfikatora.
 
+Tytuł pracy: „Zastosowanie sieci GAN do generowania danych medycznych typu »deepfake« ale z pozytywnym przeznaczeniem” (tytuł angielski: *Using GANs to generate medical "deepfake" data for beneficial purposes*). Wojskowa Akademia Techniczna (Military University of Technology), Warszawa, magisterium z informatyki (analiza danych), obrona we wrześniu 2026.
+
 ## TL;DR
 
 - **Problem.** Klasyfikatory arytmii dobrze rozpoznają częste typy pobudzeń, a słabo rzadkie, bo w danych treningowych jest ich niewiele. Prawdziwych zapisów EKG pacjentów nie da się też łatwo zebrać ani udostępnić. Czy model generatywny może *wytworzyć* realistyczne pobudzenia wybranej klasy i uzupełnić nimi te braki?
@@ -278,7 +280,7 @@ Kod jest moim oryginalnym kodem badawczym. To README i angielskie tłumaczenie k
 ## Podziękowania i źródła
 
 - **Dane:** MIT-BIH Arrhythmia Database, Moody i Mark (2001), udostępniona przez PhysioNet ([physionet.org/content/mitdb](https://physionet.org/content/mitdb/)), licencja Open Data Commons Attribution License v1.0. Goldberger i in., *PhysioBank, PhysioToolkit, and PhysioNet*, Circulation 2000.
-- **TimeGAN:** Yoon, Jarrett i van der Schaar, *Time-series Generative Adversarial Networks*, NeurIPS 2019. Implementacja w TensorFlow 2: [mcps5601/TimeGAN-tensorflow2](https://github.com/mcps5601/TimeGAN-tensorflow2) (licencja MIT, zob. `timegan/TimeGAN_tensorflow2/LICENSE`). To repozytorium zawiera moją zmodyfikowaną wersję.
+- **TimeGAN:** Yoon, Jarrett i van der Schaar, *Time-series Generative Adversarial Networks*, NeurIPS 2019. Implementacja w TensorFlow 2: [mcps5601/TimeGAN-tensorflow2](https://github.com/mcps5601/TimeGAN-tensorflow2) (licencja MIT, zob. `timegan/TimeGAN_tensorflow2/LICENSE`). W `timegan/TimeGAN_tensorflow2/` pliki `layer_norm_module.py`, `model_utils.py` i `__init__.py` są oryginalnymi plikami upstream bez zmian (historia w gicie: commit `d5ff503`); `timegan.py` i pięć modułów sieci (embedder, recovery, generator, supervisor, discriminator) to pliki upstream zmodyfikowane przeze mnie, a `timegan/train_timegan.py` jest mój.
 - **Metody:** WGAN-GP (Gulrajani i in., 2017); self-attention z SAGAN (Zhang i in., 2019); feature matching (Salimans i in., 2016); warunkowy GAN (Mirza i Osindero, 2014); FiLM (Perez i in., 2018); AC-GAN (Odena i in., 2017); projection discriminator (Miyato i Koyama, 2018); transitional conditioning (Shahbazi i in., 2022); artefakty szachownicy (Odena i in., 2016).
 
 ## Licencja
