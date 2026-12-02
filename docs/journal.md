@@ -2,6 +2,9 @@
 
 How this public repository was prepared from my thesis code. Newest entries first.
 
+## 2026-12-02 — Thesis availability
+- README (EN+PL): removed the offer to share the thesis on request; the thesis stays unpublished and this repo presents a selected part. LinkedIn kept as a contact link.
+
 ## 2026-12-01 — Release checks and fixes
 - Smoke-tested every model in the documented environment (built and run for one training step on random data): TimeGAN, WGAN-GP V5, cGAN V7 and the TSTR classifier. The thesis code needs the legacy Keras 2 API (`tf-keras` + `TF_USE_LEGACY_KERAS=1`); under Keras 3, TimeGAN's optimizers and the TSTR data generator fail. The WGAN-GP and cGAN training steps use XLA and are meant for a GPU (on a CPU the first step compiles for tens of minutes).
 - Removed `fastdtw` from the dependencies: with SciPy 1.15 its distance call fails, and `cgan/metryki.py` falls back to its own DTW implementation.

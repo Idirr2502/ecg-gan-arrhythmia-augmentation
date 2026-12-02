@@ -37,7 +37,7 @@ The hard part is not *generating* something that looks like an ECG, but generati
 |---|---|
 | Data preparation: MIT-BIH → filtered, R-peak-centred 256-sample beats + rhythm (R-R) features, inter-patient split | Trained model weights: they stayed on the university GPU cluster |
 | Experiment A: my adaptation of TimeGAN (two example iterations out of many: the earliest preserved and the final one; git history from the original) | Intermediate experiments (WGAN-GP V1–V4, conditional V6, ablation variants) as separate files |
-| Experiment B: unconditional WGAN-GP V5 + diagnostic tools | The full thesis text (available on request, see the end of this README) |
+| Experiment B: unconditional WGAN-GP V5 + diagnostic tools | The full thesis text (unpublished) |
 | Final model: conditional GAN V7 + TSTR/TRTR/Hybrid evaluation + distribution metrics | |
 | Original logs, result tables and plots from the thesis runs (`results/`, `figures/`) | |
 
@@ -254,7 +254,9 @@ Python, TensorFlow 2.16 with `tf-keras` (legacy Keras 2 API), WFDB, SciPy, Neuro
 
 ## About this project
 
-This repository is a selected part of my master's thesis on generating synthetic ECG signals with GANs to augment minority arrhythmia classes. The thesis contains the full description of every experiment, iteration and metric. It is not published, but I am happy to share it on request: [LinkedIn](https://www.linkedin.com/in/jakub-kojlo/).
+This repository is a selected part of my master's thesis on generating synthetic ECG signals with GANs to augment minority arrhythmia classes. The thesis contains the full description of every experiment, iteration and metric. The thesis is not published; this repository presents a selected part of it.
+
+Contact: [LinkedIn](https://www.linkedin.com/in/jakub-kojlo/).
 
 The code is my original research code. This README and the English translation of the code comments were prepared with AI assistance.
 

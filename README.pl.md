@@ -37,7 +37,7 @@ Trudność nie polega na *wygenerowaniu* czegoś, co wygląda jak EKG, tylko na 
 |---|---|
 | Przygotowanie danych: MIT-BIH → przefiltrowane, wycentrowane na załamku R uderzenia po 256 próbek + cechy rytmu (R-R), podział międzypacjentowy | Wag wytrenowanych modeli: zostały na uczelnianym klastrze GPU |
 | Eksperyment A: moja adaptacja TimeGAN-a (dwie przykładowe iteracje z wielu: najwcześniejsza zachowana i końcowa; historia git od oryginału) | Eksperymentów pośrednich (WGAN-GP V1–V4, warunkowy V6, warianty ablacji) jako osobnych plików |
-| Eksperyment B: bezwarunkowy WGAN-GP V5 + narzędzia diagnostyczne | Pełnego tekstu pracy (dostępny na prośbę, zob. koniec tego README) |
+| Eksperyment B: bezwarunkowy WGAN-GP V5 + narzędzia diagnostyczne | Pełnego tekstu pracy (nieopublikowanej) |
 | Model końcowy: warunkowy GAN V7 + ewaluacja TSTR/TRTR/Hybrid + metryki rozkładów | |
 | Oryginalne logi, tabele wyników i wykresy z przebiegów do pracy (`results/`, `figures/`) | |
 
@@ -254,7 +254,9 @@ Python, TensorFlow 2.16 z `tf-keras` (starsze API Keras 2, legacy), WFDB, SciPy,
 
 ## O projekcie
 
-To repozytorium to wybrana część mojej pracy magisterskiej o generowaniu syntetycznych sygnałów EKG za pomocą GAN-ów w celu augmentacji mniejszościowych klas arytmii. Praca zawiera pełny opis każdego eksperymentu, iteracji i metryki. Nie jest opublikowana, ale chętnie udostępnię ją na prośbę: [LinkedIn](https://www.linkedin.com/in/jakub-kojlo/).
+To repozytorium to wybrana część mojej pracy magisterskiej o generowaniu syntetycznych sygnałów EKG za pomocą GAN-ów w celu augmentacji mniejszościowych klas arytmii. Praca zawiera pełny opis każdego eksperymentu, iteracji i metryki. Praca nie jest opublikowana; to repozytorium prezentuje jej wybraną część.
+
+Kontakt: [LinkedIn](https://www.linkedin.com/in/jakub-kojlo/).
 
 Kod to mój oryginalny kod badawczy. To README i angielskie tłumaczenie komentarzy w kodzie przygotowałem z pomocą AI.
 
