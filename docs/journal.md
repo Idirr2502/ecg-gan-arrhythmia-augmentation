@@ -2,6 +2,9 @@
 
 How this public repository was prepared from my thesis code. Newest entries first.
 
+## 2026-12-02 — Polish README rewritten in thesis terminology
+- README.pl.md rewritten as natural Polish instead of a literal translation, using the terms of the thesis: "pobudzenie" (not "uderzenie"), "rekord", "RR", "Hybryda", "F1 makro", "pomocnicza głowica klasyfikująca", "sygnatura modelu generatywnego", "zapadanie indukowane warunkowaniem", "stosunek retencji". Content, numbers and structure unchanged (numbers checked mechanically against the previous version).
+
 ## 2026-12-02 — Thesis availability
 - README (EN+PL): removed the offer to share the thesis on request; the thesis stays unpublished and this repo presents a selected part. LinkedIn kept as a contact link.
 
