@@ -2,6 +2,9 @@
 
 How this public repository was prepared from my thesis code. Newest entries first.
 
+## 2026-12-02 — Conclusions and further work
+- README (EN+PL): new section with the thesis conclusions and directions for further work (thesis section 4.5). Conclusion 3 (Hybrid gain) carries a pointer to Limitations, because the pre-publication re-check showed the gain is not consistent across generators.
+
 ## 2026-12-02 — Polish README rewritten in thesis terminology
 - README.pl.md rewritten as natural Polish instead of a literal translation, using the terms of the thesis: "pobudzenie" (not "uderzenie"), "rekord", "RR", "Hybryda", "F1 makro", "pomocnicza głowica klasyfikująca", "sygnatura modelu generatywnego", "zapadanie indukowane warunkowaniem", "stosunek retencji". Content, numbers and structure unchanged (numbers checked mechanically against the previous version).
 

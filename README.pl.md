@@ -199,6 +199,21 @@ Oryginalne logi, z których pochodzą tabele:
 - **Wartości MMD² są orientacyjne.** Implementacja MMD² dobiera szerokość jądra (heurystyką mediany) osobno dla każdego z trzech składników, więc wartości MMD² należy traktować jako przybliżone.
 - **Co sprawdziłem przed publikacją, a czego nie uruchamiałem ponownie.** Skrypty przygotowania danych uruchomiłem ponownie po uporządkowaniu i dokładnie odtwarzają zbiory z pracy (identyczne liczności klas i statystyki RR). Każdy model (TimeGAN, WGAN-GP V5, cGAN V7, klasyfikator TSTR) przeszedł krótki test uruchomieniowy (smoke test) w opisanym środowisku: model zbudowano i wykonano jeden krok treningu na losowych danych. Pełnego treningu i ewaluacji nie powtarzałem (brak wytrenowanych wag, a pełny przebieg wymaga GPU). Liczby podane wyżej pochodzą z oryginalnych logów w `results/`.
 
+## Wnioski i kierunki dalszych prac (z pracy)
+
+Wnioski z pracy, odpowiadające na postawione w niej pytania badawcze:
+
+1. Konwolucyjny GAN oparty na odległości Wassersteina generuje morfologicznie poprawne sygnały EKG i na krótkich segmentach przewyższa pod tym względem architekturę rekurencyjną.
+2. Odpowiednio zaprojektowane warunkowanie, przede wszystkim modulacja FiLM dostarczająca informację o klasie na każdym poziomie rozdzielczości generatora, pozwala przełamać zapadanie indukowane warunkowaniem, czego dowodzi odzyskanie zdolności generowania klasy R.
+3. Syntetyki wnoszą mierzalną korzyść w augmentacji, co potwierdza przewaga scenariusza hybrydowego nad TRTR. Ponowna analiza przy przygotowaniu tego repozytorium zawęża ten wniosek: zysk nie powtarza się dla wszystkich generatorów (zob. Ograniczenia).
+4. Skuteczność metody ogranicza nie jakość generowania, lecz międzypacjentowa zmienność morfologiczna niektórych klas oraz trwała rozróżnialność statystyczna syntetyków.
+
+Kierunki dalszych prac wskazane w pracy:
+
+- Architektury hybrydowe, łączące ekstrakcję cech lokalnych z modelowaniem zależności globalnych w sposób lepiej dopasowany do specyfiki sygnału EKG, bo rozróżnialności syntetyków nie usunął nawet mechanizm samouwagi.
+- Dla klas o dużej zmienności osobniczej (L, A): podejścia uwzględniające indywidualną charakterystykę pacjenta albo znacznie większe i bardziej zróżnicowane zbiory danych dla klas rzadkich.
+- Modele dyfuzyjne (poza zakresem pracy). Skoro głównym ograniczeniem okazał się podział danych, a nie rodzina modelu generatywnego, mogłyby poprawić wierność generowania, ale niekoniecznie rozwiązałyby problem uogólniania na nowych pacjentów.
+
 ## Co zrobiłbym inaczej
 
 - Wydzieliłbym osobną grupę pacjentów walidacyjnych do wyboru modelu, tak aby pacjenci testowi służyli tylko do końcowej ewaluacji.

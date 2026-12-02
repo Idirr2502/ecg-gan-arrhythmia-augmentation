@@ -199,6 +199,21 @@ Original logs behind the tables:
 - **MMD² values are indicative.** The MMD² implementation chooses the kernel bandwidth (median heuristic) separately for each of its three terms, so the MMD² values should be treated as indicative.
 - **Verified for this release, and what was not re-run.** The data preparation scripts were re-run after cleanup and reproduce the thesis datasets exactly (identical class counts and R-R statistics). Every model (TimeGAN, WGAN-GP V5, cGAN V7, the TSTR classifier) was smoke-tested in the documented environment: built and run for one training step on random data. Full training and evaluation were not re-run (no trained weights, and a full run needs a GPU). The numbers above come from the original logs in `results/`.
 
+## Conclusions and further work (from the thesis)
+
+Conclusions of the thesis, answering its research questions:
+
+1. A convolutional GAN based on the Wasserstein distance generates morphologically correct ECG beats and, on short segments, does this better than the recurrent architecture.
+2. Well-designed conditioning, above all FiLM delivering the class information to every resolution level of the generator, overcomes collapse by conditioning: the model regained the ability to generate class R.
+3. Synthetic beats bring a measurable gain in augmentation, shown by Hybrid beating TRTR. The re-check done for this repository narrows this conclusion: the gain is not consistent across generators (see Limitations).
+4. The method is limited not by generation quality but by the inter-patient variability of some classes and by the persistent statistical detectability of synthetic beats.
+
+Directions for further work named in the thesis:
+
+- Hybrid architectures that combine local feature extraction with modelling of global dependencies in a way better matched to the ECG signal, because even self-attention did not remove the detectability of synthetic beats.
+- For classes with high inter-patient variability (L, A): approaches that take the individual patient's characteristics into account, or much larger and more varied datasets for rare classes.
+- Diffusion models (outside the scope of the thesis). Since the main limit turned out to be the data split rather than the model family, they might improve generation fidelity but would not necessarily solve generalization to new patients.
+
 ## What I would do differently
 
 - Hold out a separate validation set of patients for model selection, so the test patients are used only for the final evaluation.
