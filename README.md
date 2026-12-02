@@ -61,7 +61,7 @@ flowchart LR
     F --> K
 ```
 
-This path (training set → model → synthetic beats → TSTR) uses the conditional model. TimeGAN and WGAN-GP were trained on a separate set of normal beats from all 48 records (`data_preparation/dataset_new.py`), without the train/test split.
+This path (training set → model → synthetic beats → TSTR) uses the conditional model. TimeGAN (Experiment A) was trained on a separate set of normal beats from all 48 records, without a train/test split. The unconditional WGAN-GP went through several versions with different data setups; the thesis describes it under the inter-patient split, while the preserved V5 script reads the same all-records normal-beat set as TimeGAN (`data_preparation/dataset_new.py`).
 
 The 8 beat classes follow MIT-BIH annotations: **N** normal, **L** left / **R** right bundle branch block, **A** atrial premature, **V** premature ventricular, **F** fusion of ventricular and normal, **/** paced, **f** fusion of paced and normal. Results are also reported on the 5 standard AAMI groups (N, S, V, F, Q).
 

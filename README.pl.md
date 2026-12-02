@@ -61,7 +61,7 @@ flowchart LR
     F --> K
 ```
 
-Ten schemat (zbiór treningowy → model → syntetyczne pobudzenia → TSTR) dotyczy modelu warunkowego. TimeGAN i WGAN-GP uczono na osobnym zbiorze pobudzeń prawidłowych ze wszystkich 48 rekordów (`data_preparation/dataset_new.py`), bez podziału na część treningową i testową.
+Ten schemat (zbiór treningowy → model → syntetyczne pobudzenia → TSTR) dotyczy modelu warunkowego. TimeGAN (Eksperyment A) uczono na osobnym zbiorze pobudzeń prawidłowych ze wszystkich 48 rekordów, bez podziału na część treningową i testową. Bezwarunkowy WGAN-GP miał kilka wersji o różnej konfiguracji danych; praca opisuje go w schemacie podziału międzypacjentowego, a zachowany skrypt V5 wczytuje ten sam zbiór pobudzeń prawidłowych ze wszystkich rekordów co TimeGAN (`data_preparation/dataset_new.py`).
 
 8 klas pobudzeń odpowiada adnotacjom MIT-BIH: **N** prawidłowe, **L** blok lewej odnogi pęczka Hisa, **R** blok prawej odnogi pęczka Hisa, **A** przedwczesne nadkomorowe (przedsionkowe), **V** przedwczesne komorowe, **F** zsumowane (komorowe z prawidłowym), **/** stymulowane, **f** zsumowane stymulowane (stymulowane z prawidłowym). Wyniki podaję też dla 5 standardowych klas AAMI (N, S, V, F, Q).
 

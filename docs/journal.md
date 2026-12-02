@@ -2,6 +2,9 @@
 
 How this public repository was prepared from my thesis code. Newest entries first.
 
+## 2026-12-02 — README vs thesis check
+- Independent read-only check of both READMEs against the full thesis text: numbers in Tab. 4.1, 4.2, 4.5–4.9, timings, filters, split and conclusions match; EN and PL agree. Fixed: WGAN-GP data setup now follows the thesis (inter-patient split, sec. 2.2.3) and notes that the preserved V5 script reads the all-records normal-beat set. Kept: second lead V1 (MIT-BIH documentation; the thesis says V5).
+
 ## 2026-12-02 — Conclusions and further work
 - README (EN+PL): new section with the thesis conclusions and directions for further work (thesis section 4.5). Conclusion 3 (Hybrid gain) carries a pointer to Limitations, because the pre-publication re-check showed the gain is not consistent across generators.
 
